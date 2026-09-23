@@ -2296,7 +2296,7 @@
       sh.fragmentShader = 'uniform float uCut; uniform vec2 uCenter; uniform float uRadius;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         if (uCut > .001) {
-          float vis = mix(1., smoothstep(uRadius * .5, uRadius, distance(gl_FragCoord.xy, uCenter)), uCut);
+          float vis = mix(1., smoothstep(uRadius * .6, uRadius, distance(gl_FragCoord.xy, uCenter)), uCut);
           float n = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
           if (n > vis) discard;
         }`);
@@ -2415,6 +2415,8 @@
   board.userData = { kind: 'orders' }; scene.add(board); clickables.push(board);
   function updateBoard() { boardNotes.forEach((n, k) => { n.visible = k < S.orders.length; }); }
   const cutV = new THREE.Vector2();
+  const cutP = new THREE.Vector3(), CUT_PTS = [];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { CUT_PTS.push([x * .95, -.3, z * .95]); CUT_PTS.push([x * .7, 1.2, z * .7]); }   // bed corners and plant tops
   upModels.nets.traverse(o => { if (o.material) o.material = seeThrough(o.material.clone()); });
   const buildingsHTML = () => `<h3 class="sub">Buildings</h3>` + Object.entries(BUILDINGS).map(([id, b]) => `
       <div class="row">${ICON[id === 'greenhouse' ? 'gh' : 'compost']('i lg')}<div class="what"><b>${b.name}</b><small>${b.note}</small></div>
@@ -2865,7 +2867,14 @@
     CUT.uCut.value += ((inspecting !== null && inspecting !== 'terra' ? 1 : 0) - CUT.uCut.value) * Math.min(1, dt * 5);
     if (CUT.uCut.value > .001 && viewLock) {
       const pv = viewLock.target.clone().project(camera); renderer.getDrawingBufferSize(cutV);
-      CUT.uCenter.value.set((pv.x + 1) / 2 * cutV.x, (pv.y + 1) / 2 * cutV.y); CUT.uRadius.value = Math.min(cutV.x, cutV.y) * .3;
+      CUT.uCenter.value.set((pv.x + 1) / 2 * cutV.x, (pv.y + 1) / 2 * cutV.y);
+      // size the hole to the bed as it appears right now: project its corners and plant tops, take the widest
+      let reach = 0;
+      for (const [dx, dy, dz] of CUT_PTS) {
+        cutP.set(viewLock.target.x + dx, viewLock.target.y + dy, viewLock.target.z + dz).project(camera);
+        if (cutP.z < 1) reach = Math.max(reach, Math.hypot((cutP.x - pv.x) / 2 * cutV.x, (cutP.y - pv.y) / 2 * cutV.y));
+      }
+      CUT.uRadius.value = Math.min(Math.max(cutV.x, cutV.y) * 1.2, Math.max(Math.min(cutV.x, cutV.y) * .25, reach * 1.25));
     }
     waterTime += dt * (1 + rainMix * .8);
     const u = waterMat.uniforms;
