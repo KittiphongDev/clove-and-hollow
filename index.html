@@ -74,7 +74,9 @@
     font-size: 14px; text-align: center; max-width: 100%; text-wrap: balance;
   }
   .dock { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; max-width: 100%; }
-  .acts-row { display: contents; }
+  .tools { display: flex; gap: 6px; padding: 7px; }
+  .tools .act { box-shadow: none; }
+  .tools .act:active { transform: translateY(2px); box-shadow: none; }
   .seeds { display: flex; gap: 6px; padding: 7px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .seed {
     width: 74px; flex: none; border: 2px solid var(--edge); border-radius: 14px; background: var(--paper-2);
@@ -242,7 +244,7 @@
     .hint { font-size: 13px; padding: 5px 12px; }
     .dock { flex-direction: column-reverse; align-items: stretch; gap: 8px; width: 100%; }
     .seeds { justify-content: flex-start; }
-    .acts-row { display: flex; gap: 8px; justify-content: center; }
+    .tools { justify-content: center; padding: 6px; }
     .act { width: auto; flex: 1 1 0; max-width: 180px; display: flex; align-items: center; justify-content: center; gap: 6px;
       padding: 5px 10px; font-size: 13.5px; border-radius: 999px; }
     .act svg { width: 28px; height: 28px; }
@@ -286,7 +288,7 @@
   <div class="hint" id="hint">Pick the seed pouch and click an empty bed.</div>
   <div class="dock">
     <div class="card seeds" id="seeds" role="toolbar" aria-label="Choose which garlic to plant"></div>
-    <div class="acts-row" role="toolbar" aria-label="Tools">
+    <div class="card tools" role="toolbar" aria-label="Tools">
     <button class="act tool" data-tool="water" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg>Water</button>
     <button class="act tool harvest" data-tool="harvest" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M14 22c0-10 20-10 20 0" fill="none" stroke="#3d302a" stroke-width="2.6"/><circle cx="18" cy="21" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><circle cx="29" cy="20" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><path d="M7 23h34l-4 16a3 3 0 0 1-3 2H14a3 3 0 0 1-3-2z" fill="#c8955c" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 30h26M13 36h22" stroke="#9b6d3e" stroke-width="2"/></svg>Harvest</button>
     <button class="act tool inspect" data-tool="inspect" aria-pressed="false"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12" fill="#dff1f4" stroke="#3d302a" stroke-width="3"/><path d="M29 29l12 12" stroke="#3d302a" stroke-width="6" stroke-linecap="round"/><path d="M29 29l12 12" stroke="#b08a61" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="3" ry="4" fill="#86c24f" stroke="#3d302a" stroke-width="1.4"/><path d="M14 15a7 7 0 0 1 6-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Inspect</button>
@@ -506,6 +508,11 @@
   const cam = { az: HOME.az, el: HOME.el, r: HOME.r, target: HOME.target.clone() };      // where the camera is heading
   const view = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };          // where it is (eased)
   function placeCamera(dt) {
+    if (inspecting !== null && viewLock) {       // close-ups orbit their subject: 180° around, from low to straight down
+      cam.target.copy(viewLock.target);
+      cam.az = Math.max(viewLock.az - Math.PI / 2, Math.min(viewLock.az + Math.PI / 2, cam.az));
+      cam.el = Math.max(.3, Math.min(1.52, cam.el));
+    }
     const k = 1 - Math.exp(-dt * 10);
     view.az += (cam.az - view.az) * k; view.el += (cam.el - view.el) * k; view.r += (cam.r - view.r) * k;
     view.target.lerp(cam.target, k);
@@ -1272,70 +1279,202 @@
 
   // ================= INSPECT =================
   // A close-up of one bed. Pests only exist as models while you're looking.
-  let inspecting = null, savedCam = null;
+  let inspecting = null, savedCam = null, viewLock = null;
   const bugs = [];
-  const hitGeo = new THREE.SphereGeometry(.14, 6, 4), hitMat = new THREE.MeshBasicMaterial({ visible: false });
-  const wingMat = new THREE.MeshBasicMaterial({ color: '#e3edf2', transparent: true, opacity: .7, side: THREE.DoubleSide });
-  function makeBug(type) {
-    const g = new THREE.Group(), P = PESTS[type], m = mat(P.col);
-    const d = { type, hp: P.hp, ph: Math.random() * 6, wings: [] };
-    if (type === 'aphid') { const b = mesh(new THREE.SphereGeometry(.03, 6, 5), m); b.scale.set(1, .8, 1.35); g.add(b); }
-    else if (type === 'thrips') { g.add(mesh(new THREE.BoxGeometry(.03, .022, .1), m)); }
-    else if (type === 'fly') {
-      g.add(mesh(new THREE.SphereGeometry(.045, 6, 5), m));
-      g.add(mesh(new THREE.SphereGeometry(.028, 6, 5), mat('#8b2f2f'), 0, .01, .045));
-      for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.08, .045), wingMat); w.position.set(s * .05, .03, 0); w.rotation.x = -Math.PI / 2; w.userData.s = s; g.add(w); d.wings.push(w); }
-    } else {
-      const body = mesh(new THREE.SphereGeometry(.1, 8, 6), m); body.scale.set(.55, .42, 1.3); body.position.y = .03; g.add(body);
-      for (const s of [-1, 1]) {
-        g.add(mesh(new THREE.CylinderGeometry(.008, .008, .09, 4), m, s * .025, .09, .1));
-        g.add(mesh(new THREE.SphereGeometry(.015, 5, 4), mat('#3d302a'), s * .025, .135, .1));
-      }
+  // ----- cartoon critter kit: cel shading, ink outlines, googly eyes, walking legs -----
+  const toonGrad = (() => {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 1; const x = c.getContext('2d');
+    ['#6a6a6a', '#a8a8a8', '#e2e2e2', '#ffffff'].forEach((col, i) => { x.fillStyle = col; x.fillRect(i, 0, 1, 1); });
+    const t = new THREE.CanvasTexture(c); t.minFilter = t.magFilter = THREE.NearestFilter; return t;
+  })();
+  const toonCache = {};
+  const toon = (c, o = {}) => { const k = c + JSON.stringify(o); return toonCache[k] || (toonCache[k] = new THREE.MeshToonMaterial(Object.assign({ color: c, gradientMap: toonGrad }, o))); };
+  const inkMat = new THREE.MeshBasicMaterial({ color: '#2e2420', side: THREE.BackSide });
+  // a cel-shaded mesh with an ink outline (inverted hull)
+  function tm(geo, c, x = 0, y = 0, z = 0, line = 1.14, o) {
+    const m = new THREE.Mesh(geo, typeof c === 'string' ? toon(c, o) : c); m.position.set(x, y, z); m.castShadow = true;
+    if (line) { const ol = new THREE.Mesh(geo, inkMat); ol.scale.setScalar(line); m.add(ol); }
+    return m;
+  }
+  const S3 = (r, w = 10, h = 8) => new THREE.SphereGeometry(r, w, h);
+  const whiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' }), pupilMat = new THREE.MeshBasicMaterial({ color: '#1d1714' });
+  function addEyes(parent, d, x, y, z, r, look = 1) {
+    const eyes = new THREE.Group(); eyes.position.set(0, y, z);
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(S3(r, 10, 8), whiteMat); e.position.x = s * x;
+      const ol = new THREE.Mesh(S3(r, 10, 8), inkMat); ol.scale.setScalar(1.18); e.add(ol);
+      const pu = new THREE.Mesh(S3(r * .55, 8, 6), pupilMat); pu.position.set(s * r * .1, r * .1, r * .6 * look); e.add(pu);
+      const hl = new THREE.Mesh(S3(r * .18, 6, 4), whiteMat); hl.position.set(r * .25, r * .35, r * .95); e.add(hl);
+      eyes.add(e);
     }
-    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(type === 'slug' ? 1.4 : type === 'aphid' ? .75 : 1.1); g.add(hit);
+    parent.add(eyes); d.eyes = eyes; d.blink = 2 + Math.random() * 3;
+  }
+  function addLegs(parent, d, pairs, len, col, spread, y = 0, thick = .006) {
+    d.legs = d.legs || [];
+    const geo = new THREE.CylinderGeometry(thick, thick * .7, len, 4); geo.translate(0, -len / 2, 0);
+    for (let k = 0; k < pairs; k++) for (const s of [-1, 1]) {
+      const piv = new THREE.Group(); piv.position.set(s * spread * .5, y, (k - (pairs - 1) / 2) * spread * .9);
+      const leg = new THREE.Mesh(geo, toon(col)); leg.rotation.z = s * 1.05; piv.add(leg);
+      piv.userData = { s, k }; parent.add(piv); d.legs.push(piv);
+    }
+  }
+  function addAntennae(parent, d, len, col, y, z, club) {
+    d.ant = [];
+    const geo = new THREE.CylinderGeometry(.003, .004, len, 4); geo.translate(0, len / 2, 0);
+    for (const s of [-1, 1]) {
+      const piv = new THREE.Group(); piv.position.set(s * .008, y, z);
+      const a = new THREE.Mesh(geo, toon(col)); piv.add(a); piv.rotation.set(.9, 0, s * -.45);
+      if (club) { const c = new THREE.Mesh(S3(club, 6, 5), toon(col)); c.position.y = len; piv.add(c); }
+      parent.add(piv); d.ant.push(piv);
+    }
+  }
+  function animLegs(d, t, speed, amt = .55) {
+    (d.legs || []).forEach(l => { l.rotation.x = Math.sin(t * speed + l.userData.k * 2.1 + (l.userData.s > 0 ? Math.PI : 0)) * amt; });
+  }
+  function animFace(d, t, dt) {
+    if (d.eyes) {
+      d.blink -= dt;
+      d.eyes.scale.y = d.blink < .12 ? .15 : 1;
+      if (d.blink < 0) d.blink = 2 + Math.random() * 4;
+    }
+    (d.ant || []).forEach((a, k) => { a.rotation.x = .9 + Math.sin(t * 3 + k * 1.3 + d.ph) * .18; });
+  }
+  const hitGeo = new THREE.SphereGeometry(.14, 6, 4), hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  function wingTex(draw, w = 128, h = 128) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d');
+    draw(x, w, h); const t = new THREE.CanvasTexture(cv); return t;
+  }
+  const flyWingMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .05,
+    map: wingTex((x, w, h) => {
+      x.beginPath(); x.ellipse(w * .5, h * .5, w * .46, h * .3, 0, 0, Math.PI * 2);
+      const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(210,235,245,.75)'); g.addColorStop(1, 'rgba(235,225,250,.55)');
+      x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(60,70,80,.8)'; x.lineWidth = 4; x.stroke();
+      x.lineWidth = 2; x.beginPath(); x.moveTo(8, h * .5); x.lineTo(w - 10, h * .45); x.moveTo(20, h * .5); x.lineTo(w * .7, h * .28); x.moveTo(20, h * .5); x.lineTo(w * .75, h * .7); x.stroke();
+    }) });
+  const thripsWingMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    map: wingTex((x, w, h) => { x.strokeStyle = 'rgba(90,70,40,.9)'; x.lineWidth = 3; x.beginPath(); x.moveTo(4, h / 2); x.lineTo(w - 4, h / 2); x.stroke();
+      x.lineWidth = 1.5; for (let i = 10; i < w - 6; i += 6) { x.beginPath(); x.moveTo(i, h / 2 - 22); x.lineTo(i + 3, h / 2 + 22); x.stroke(); } }, 128, 64) });
+
+  // ----- pests -----
+  function makeBug(type) {
+    const g = new THREE.Group(), P = PESTS[type], body = new THREE.Group();
+    const d = { type, hp: P.hp, ph: Math.random() * 6, wings: [], body };
+    g.add(body);
+    if (type === 'aphid') {
+      const b = tm(S3(.045), '#9ad35a'); b.scale.set(1, .85, 1.2); body.add(b);
+      body.add(tm(S3(.012, 6, 5), '#c7ec8e', 0, .03, -.01, 0));                         // shiny highlight blob
+      const head = tm(S3(.026), '#86c24f', 0, .005, .055); body.add(head);
+      addEyes(head, d, .011, .008, .018, .008);
+      for (const s of [-1, 1]) { const c = tm(new THREE.CylinderGeometry(.005, .007, .03, 5), '#6fa83e', s * .018, .03, -.045); c.rotation.x = -.8; body.add(c); }
+      addLegs(body, d, 3, .04, '#6fa83e', .05, -.01);
+      addAntennae(head, d, .05, '#6fa83e', .015, .012);
+    } else if (type === 'thrips') {
+      const tan = '#d6ba6c', dark = '#8a6a33';
+      const abd = tm(S3(.022), tan, 0, 0, -.05); abd.scale.set(.9, .8, 2.6); body.add(abd);
+      for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.019, .004, 5, 12), toon(dark)); r.position.z = -.03 - k * .022; body.add(r); }
+      body.add(tm(S3(.02), tan, 0, .002, .005));
+      const head = tm(S3(.016), dark, 0, .004, .03); body.add(head);
+      addEyes(head, d, .008, .006, .01, .006);
+      for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.11, .04), thripsWingMat); w.rotation.set(-Math.PI / 2, 0, Math.PI / 2 + s * .12); w.position.set(s * .008, .022, -.04); body.add(w); }
+      addLegs(body, d, 3, .035, dark, .035, -.005, .004);
+      addAntennae(head, d, .04, dark, .01, .012);
+    } else if (type === 'fly') {
+      const grey = '#565c63';
+      const b = tm(S3(.05), grey); b.scale.set(.95, .9, 1.25); body.add(b);
+      for (const z of [-.02, -.045]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.043, .006, 5, 14), toon('#8d949b')); r.position.z = z; r.scale.setScalar(z < -.03 ? .8 : 1); body.add(r); }
+      const head = tm(S3(.032), '#3d4146', 0, .01, .06); body.add(head);
+      for (const s of [-1, 1]) { const e = tm(S3(.022), '#c0392b', s * .022, .012, .012, 1.12); head.add(e); e.add(tm(S3(.006, 5, 4), '#ffd9d0', .006, .01, .015, 0)); }
+      for (const s of [-1, 1]) {
+        const piv = new THREE.Group(); piv.position.set(s * .02, .045, 0);
+        const geo = new THREE.PlaneGeometry(.12, .06); geo.translate(.06, 0, 0);
+        const w = new THREE.Mesh(geo, flyWingMat); w.rotation.x = -Math.PI / 2; w.rotation.z = -.35; if (s < 0) w.scale.x = -1;
+        piv.add(w); piv.userData.s = s; body.add(piv); d.wings.push(piv);
+      }
+      addLegs(body, d, 3, .045, '#2e2420', .05, -.03, .004);
+    } else {
+      const skin = '#b58a5e', belly = '#dcbb8c';
+      const foot = tm(S3(.1, 14, 8), belly, 0, -.005, 0, 1.08); foot.scale.set(.62, .28, 1.6); body.add(foot);
+      const back = tm(S3(.1, 14, 10), skin, 0, .025, -.01, 1.08); back.scale.set(.55, .45, 1.35); body.add(back);
+      const mantle = tm(S3(.07, 12, 8), '#9c7248', 0, .06, .03, 1.1); mantle.scale.set(.75, .55, 1); body.add(mantle);
+      for (let k = 0; k < 5; k++) body.add(tm(S3(.012, 6, 4), '#8a6440', (hash(k + 3) - .5) * .06, .07, -.02 - k * .03, 0));
+      d.stalks = [];
+      for (const s of [-1, 1]) {
+        const piv = new THREE.Group(); piv.position.set(s * .025, .06, .12); piv.rotation.set(-.4, 0, s * -.25);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(.006, .009, .09, 5).translate(0, .045, 0), toon(skin)); piv.add(st);
+        const eye = new THREE.Mesh(S3(.017), whiteMat); eye.position.y = .095; eye.add(new THREE.Mesh(S3(.02), inkMat));
+        const pu = new THREE.Mesh(S3(.009, 6, 5), pupilMat); pu.position.set(0, .002, .012); eye.add(pu); piv.add(eye);
+        body.add(piv); d.stalks.push(piv);
+      }
+      d.trailT = 0;
+    }
+    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(type === 'slug' ? 1.5 : type === 'aphid' ? .8 : 1.1); g.add(hit);
     g.userData = d;
     return g;
   }
   function placeBug(b, k, total) {
     const d = b.userData, [ox, oz] = OFFS[(k * 7 + 3) % 4], sz = V[S.plots[inspecting].v].size;
     if (d.type === 'aphid') {            // clusters on the lower leaves of one or two plants
-      const [cx, cz] = OFFS[k % 2 ? 1 : 2], a = Math.random() * 6.28, r = .04 + Math.random() * .06;
+      const [cx, cz] = OFFS[k % 2 ? 1 : 2], a = Math.random() * 6.28, r = .05 + Math.random() * .08;
       d.bx = cx + Math.cos(a) * r; d.bz = cz + Math.sin(a) * r;
-      b.position.set(d.bx, .32 + Math.random() * .22 * sz, d.bz);
+      b.position.set(d.bx, .32 + Math.random() * .22 * sz, d.bz); b.rotation.y = a + Math.PI / 2; b.rotation.z = (Math.random() - .5) * .8;
     } else if (d.type === 'thrips') {
-      b.position.set(ox + (Math.random() - .5) * .3, .29, oz + (Math.random() - .5) * .3);
+      b.position.set(ox + (Math.random() - .5) * .3, .3, oz + (Math.random() - .5) * .3);
       d.tx = b.position.x; d.tz = b.position.z; d.hidden = Math.random() < .5; d.timer = Math.random() * 1.5; b.visible = !d.hidden;
-    } else if (d.type === 'fly') { d.a = k / total * 6.28; d.r = .45 + Math.random() * .3; }
-    else { b.position.set((Math.random() - .5) * 1.1, .23, (Math.random() - .5) * 1.1); d.h = Math.random() * 6.28; }
+    } else if (d.type === 'fly') { d.a = k / total * 6.28; d.r = .45 + Math.random() * .3; d.hover = 0; }
+    else { b.position.set((Math.random() - .5) * 1.1, .26, (Math.random() - .5) * 1.1); d.h = Math.random() * 6.28; }
   }
+  const trailGeo = new THREE.CircleGeometry(.035, 10);
   function updateBugs(dt, t) {
     bugs.forEach(b => {
       const d = b.userData;
-      if (d.type === 'aphid') b.position.x = d.bx + Math.sin(t * 2.5 + d.ph) * .008;
-      else if (d.type === 'thrips') {
+      animFace(d, t, dt);
+      if (d.type === 'aphid') {
+        b.position.x = d.bx + Math.sin(t * 2.5 + d.ph) * .006;
+        d.body.scale.set(1 + Math.sin(t * 4 + d.ph) * .04, 1 - Math.sin(t * 4 + d.ph) * .04, 1);
+        animLegs(d, t, 6, .25);
+      } else if (d.type === 'thrips') {
         d.timer -= dt;
         if (d.timer <= 0) {          // dart out from behind a plant, then hide again
           d.hidden = !d.hidden; b.visible = !d.hidden;
           d.timer = d.hidden ? .7 + Math.random() * 1.3 : 1.1 + Math.random() * 1.4;
-          if (!d.hidden) { const [ox, oz] = OFFS[Math.floor(Math.random() * 4)]; b.position.set(ox + .12, .29, oz + .12); d.tx = (Math.random() - .5) * 1.3; d.tz = (Math.random() - .5) * 1.3; }
+          if (!d.hidden) { const [ox, oz] = OFFS[Math.floor(Math.random() * 4)]; b.position.set(ox + .12, .3, oz + .12); d.tx = (Math.random() - .5) * 1.3; d.tz = (Math.random() - .5) * 1.3; d.pause = 0; }
         }
         if (!d.hidden) {
           const dx = d.tx - b.position.x, dz = d.tz - b.position.z, dist = Math.hypot(dx, dz);
-          if (dist < .05) { d.tx = (Math.random() - .5) * 1.3; d.tz = (Math.random() - .5) * 1.3; }
-          else { const st = Math.min(dist, .75 * dt); b.position.x += dx / dist * st; b.position.z += dz / dist * st; b.rotation.y = Math.atan2(dx, dz); }
+          d.pause -= dt;
+          if (dist < .05) { d.tx = (Math.random() - .5) * 1.3; d.tz = (Math.random() - .5) * 1.3; d.pause = .25 + Math.random() * .4; }
+          else if (d.pause <= 0) {
+            const st = Math.min(dist, .8 * dt); b.position.x += dx / dist * st; b.position.z += dz / dist * st; b.rotation.y = Math.atan2(dx, dz);
+            d.body.rotation.y = Math.sin(t * 30) * .12; animLegs(d, t, 40, .7);
+          } else animLegs(d, t, 0, 0);
         }
       } else if (d.type === 'fly') {
-        d.a += dt * (2.2 + Math.sin(t * 1.3 + d.ph) * 1.2);
-        b.position.set(Math.cos(d.a) * d.r, .8 + Math.sin(t * 3 + d.ph) * .18, Math.sin(d.a) * d.r * .85);
-        b.rotation.y = -d.a;
-        d.wings.forEach(w => { w.rotation.y = Math.sin(t * 70) * .7 * w.userData.s; });
+        d.hover -= dt;
+        const spd = d.hover > 0 ? .3 : 2.4 + Math.sin(t * 1.3 + d.ph) * 1.1;
+        if (d.hover < -2 - Math.random() * 3) d.hover = .6 + Math.random() * .8;
+        d.a += dt * spd;
+        b.position.set(Math.cos(d.a) * d.r, .8 + Math.sin(t * 3 + d.ph) * .15, Math.sin(d.a) * d.r * .85);
+        b.rotation.set(0, -d.a, d.hover > 0 ? 0 : -.35);
+        d.wings.forEach(w => { w.rotation.z = w.userData.s * (.25 + Math.sin(t * 90) * .45); });
+        animLegs(d, t, 3, .2);
       } else {
-        b.position.x += Math.sin(d.h) * .07 * dt; b.position.z += Math.cos(d.h) * .07 * dt;
+        const creep = (Math.sin(t * 2.2 + d.ph) + 1) / 2;                  // inch-worm rhythm
+        b.position.x += Math.sin(d.h) * .06 * creep * dt; b.position.z += Math.cos(d.h) * .06 * creep * dt;
         if (Math.abs(b.position.x) > .7 || Math.abs(b.position.z) > .7) { d.h += Math.PI * (.7 + Math.random() * .3); b.position.x *= .98; b.position.z *= .98; }
-        b.rotation.y = d.h; b.children[0].scale.z = 1.3 + Math.sin(t * 3 + d.ph) * .1;
+        b.rotation.y = d.h;
+        d.body.scale.set(1 - creep * .06, 1 - creep * .08, 1 + creep * .12);
+        d.stalks.forEach((s, k) => { s.rotation.x = -.4 + Math.sin(t * 1.7 + k * 1.4) * .2; s.rotation.z = (k ? -1 : 1) * .25 + Math.sin(t * 1.3 + k) * .12; });
+        d.trailT -= dt;
+        if (d.trailT <= 0 && b.parent) {          // glistening slime trail
+          d.trailT = .35;
+          const tr = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: '#eaf6f4', transparent: true, opacity: .55, depthWrite: false }));
+          tr.rotation.x = -Math.PI / 2; tr.position.set(b.position.x, .225, b.position.z); b.parent.add(tr);
+          tween(3, k => { tr.material.opacity = .55 * (1 - k); }, () => tr.parent && tr.parent.remove(tr));
+        }
       }
     });
   }
+
   function bugAt(x, y) {
     ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -1403,6 +1542,7 @@
     const p = S.plots[i];
     inspecting = i; savedCam = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };
     ZOOM.min = 3; cam.target.copy(plotViews[i].g.position).setY(.35); cam.r = 4.6; cam.el = .92;
+    viewLock = { az: cam.az, target: cam.target.clone() };
     document.body.classList.add('inspecting'); hoverPlane.visible = false; tipEl.hidden = true; sfx.tap();
     if (p.pest && !p.dead && p.stage >= 0) {
       for (let k = 0; k < p.pestN; k++) { const b = makeBug(p.pest); plotViews[i].g.add(b); bugs.push(b); placeBug(b, k, p.pestN); }
@@ -1416,91 +1556,233 @@
     bugs.forEach(b => b.parent && b.parent.remove(b)); bugs.length = 0;
     bedCritters.forEach(c => c.parent && c.parent.remove(c)); bedCritters.length = 0;
     cam.az = savedCam.az; cam.el = savedCam.el; cam.r = savedCam.r; cam.target.copy(savedCam.target); ZOOM.min = 9;
-    inspecting = null; document.body.classList.remove('inspecting'); $('#inspect').hidden = true; sfx.tap(); updateHUD();
+    inspecting = null; viewLock = null; document.body.classList.remove('inspecting'); $('#inspect').hidden = true; sfx.tap(); updateHUD();
   }
 
   // ================= RARE CRITTERS =================
   // Sometimes a rare critter visits a bed while you inspect it. Net it before it leaves; swatting scares it off.
   let insMode = 'swat', netWarned = 0;
   const bedCritters = [], terraCritters = [];
-  const glowMats = [];
   function critterCtx(p) {
     const s = seasonInfo();
     return { rain: S.rain, season: s.season, warm: s.season === 'Spring' || s.season === 'Summer', healthy: !p.pest && p.sick === 0,
       afterStorm: !!S.lastStorm && S.day - S.lastStorm <= 1, ready: isReady(p), v: p.v };
   }
-  function makeCritter(id) {
-    const C = CRITTERS[id], g = new THREE.Group(), d = { id, wings: [], ph: Math.random() * 6 };
-    const basic = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: .95 });
-    const wing = (w, h, m, s, z, ang = 0) => {
-      const piv = new THREE.Group(), geo = new THREE.PlaneGeometry(w, h); geo.translate(w / 2, 0, 0);
-      const wm = new THREE.Mesh(geo, m); wm.rotation.x = -Math.PI / 2; wm.rotation.z = ang;
-      if (s < 0) wm.scale.x = -1;
-      piv.add(wm); piv.position.set(0, .01, z); piv.userData.s = s; g.add(piv); d.wings.push(piv); return wm;
-    };
-    if (C.kind === 'fly') {
+  // painted wing textures: the canvas top points forward, the root is on the left edge
+  const critterWingCache = {};
+  function critterWing(id, hind) {
+    const key = id + (hind ? 'h' : 'f');
+    if (critterWingCache[key]) return critterWingCache[key];
+    const C = CRITTERS[id];
+    const tex = wingTex((x, w, h) => {
+      x.lineJoin = 'round';
+      const path = () => {
+        x.beginPath();
+        if (id === 'dragonfly') { x.moveTo(2, h * .5); x.bezierCurveTo(w * .3, h * .3, w * .9, h * .32, w - 4, h * .45); x.bezierCurveTo(w * .9, h * .62, w * .3, h * .66, 2, h * .5); }
+        else if (!hind) { x.moveTo(4, h * .62); x.bezierCurveTo(w * .15, h * .12, w * .7, h * .02, w - 6, h * .12); x.bezierCurveTo(w - 2, h * .45, w * .65, h * .78, 4, h * .7); }
+        else {
+          x.moveTo(4, h * .3); x.bezierCurveTo(w * .4, h * .15, w * .88, h * .3, w * .82, h * .6);
+          if (id === 'swallowtail' || id === 'luna') { x.quadraticCurveTo(w * .78, h * .8, w * .74, h * .98); x.quadraticCurveTo(w * .6, h * .82, w * .56, h * .72); }
+          x.bezierCurveTo(w * .4, h * .9, w * .15, h * .6, 4, h * .45);
+        }
+        x.closePath();
+      };
+      path(); x.save(); x.clip();
       if (id === 'dragonfly') {
-        g.add(mesh(new THREE.CylinderGeometry(.012, .008, .3, 5).rotateX(Math.PI / 2), mat(C.col), 0, 0, -.04));
-        g.add(mesh(new THREE.SphereGeometry(.028, 6, 5), mat(C.col), 0, 0, .12));
-        const wm = basic(C.col2); wm.opacity = .55;
-        for (const s of [-1, 1]) { wing(.2, .04, wm, s, .06); wing(.18, .04, wm, s, .02); }
+        x.fillStyle = 'rgba(220,242,250,.5)'; x.fillRect(0, 0, w, h);
+        x.strokeStyle = 'rgba(40,90,110,.55)'; x.lineWidth = 1.2;
+        for (let i = 6; i < w; i += 9) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 4, h); x.stroke(); }
+        x.beginPath(); x.moveTo(0, h * .45); x.lineTo(w, h * .44); x.stroke();
+        x.fillStyle = 'rgba(40,80,100,.7)'; x.fillRect(w * .78, h * .36, 7, 6);
       } else {
-        g.add(mesh(new THREE.CylinderGeometry(.012, .01, .1, 5).rotateX(Math.PI / 2), mat(id === 'firefly' ? C.col : '#3d302a')));
-        if (id === 'firefly') {
-          const gm = new THREE.MeshBasicMaterial({ color: C.col2 }); glowMats.push(gm);
-          const glow = new THREE.Mesh(new THREE.SphereGeometry(.022, 6, 5), gm); glow.position.set(0, 0, -.05); g.add(glow);
-          for (const s of [-1, 1]) wing(.05, .045, basic('#cfc8b6'), s, .01);
-        } else {
-          const size = id === 'luna' ? 1.25 : 1, wm = basic(C.col), accent = basic(C.col2);
-          for (const s of [-1, 1]) {
-            const fw = wing(.11 * size, .1 * size, wm, s, .025);
-            const hw = wing(.08 * size, .075 * size, wm, s, -.04);
-            const dot = new THREE.Mesh(new THREE.CircleGeometry(.018 * size, 8), accent); dot.position.set(.07 * size, 0, .002); fw.add(dot);
-            if (id === 'swallowtail') { const band = new THREE.Mesh(new THREE.PlaneGeometry(.1, .018), accent); band.position.set(.05, -.035, .002); fw.add(band); }
-            if (id === 'luna') { const tail = new THREE.Mesh(new THREE.PlaneGeometry(.025, .09), wm); tail.position.set(.03, -.07, 0); hw.add(tail); }
-          }
+        const g = x.createLinearGradient(0, 0, w, h);
+        const base = id === 'firefly' ? ['#4a3f35', '#6b5a48'] : id === 'luna' ? ['#d6f0c4', '#a9d98f'] : id === 'swallowtail' ? ['#ffe27a', '#f2c23a'] : ['#ffffff', '#efe9dc'];
+        g.addColorStop(0, base[0]); g.addColorStop(1, base[1]); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        x.fillStyle = C.col2;
+        if (id === 'cabbage' && !hind) { x.beginPath(); x.arc(w, 0, w * .32, 0, 7); x.fill(); x.beginPath(); x.arc(w * .6, h * .42, 7, 0, 7); x.fill(); }
+        if (id === 'cabbage' && hind) { x.fillStyle = 'rgba(240,215,120,.35)'; x.fillRect(0, 0, w, h); }
+        if (id === 'swallowtail') {
+          x.fillStyle = '#2b2522';
+          for (let i = 0; i < 4; i++) { x.save(); x.translate(w * (.2 + i * .2), 0); x.rotate(.25); x.fillRect(0, 0, 9, h); x.restore(); }
+          x.fillRect(0, hind ? h * .55 : 0, w, 14);
+          if (hind) { x.fillStyle = '#5b8fd6'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(w * (.3 + i * .14), h * .63, 5, 0, 7); x.fill(); } x.fillStyle = '#e8743a'; x.beginPath(); x.arc(w * .68, h * .74, 7, 0, 7); x.fill(); }
+        }
+        if (id === 'luna') {
+          x.strokeStyle = '#8e5b9c'; x.lineWidth = 7; x.beginPath(); x.moveTo(0, hind ? h * .3 : h * .62); x.bezierCurveTo(w * .2, h * .1, w * .6, h * .02, w, h * .1); x.stroke();
+          x.fillStyle = '#f2d36b'; x.beginPath(); x.arc(w * .55, h * (hind ? .5 : .4), 12, 0, 7); x.fill();
+          x.fillStyle = '#6b4a5e'; x.beginPath(); x.arc(w * .55, h * (hind ? .5 : .4), 6, 0, 7); x.fill();
+        }
+        if (id === 'firefly') { x.fillStyle = '#e8c25a'; x.fillRect(0, h * .6, w, 10); }
+        x.strokeStyle = 'rgba(46,36,32,.35)'; x.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(2, h * .5); x.quadraticCurveTo(w * .5, h * (.2 + i * .15), w, h * (.1 + i * .22)); x.stroke(); }
+      }
+      x.restore(); path(); x.strokeStyle = '#2e2420'; x.lineWidth = 4; x.stroke();
+    });
+    return (critterWingCache[key] = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .05 }));
+  }
+  const haloTex = wingTex((x, w, h) => {
+    const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,240,150,1)'); g.addColorStop(.35, 'rgba(255,220,90,.5)'); g.addColorStop(1, 'rgba(255,200,60,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }, 64, 64);
+  function wingPair(g, d, id, size, z, hind, w, h) {
+    for (const s of [-1, 1]) {
+      const piv = new THREE.Group(); piv.position.set(s * .012, .012, z);
+      const geo = new THREE.PlaneGeometry(w * size, h * size); geo.translate(w * size / 2, 0, 0);
+      const m = new THREE.Mesh(geo, critterWing(id, hind)); m.rotation.x = Math.PI / 2; m.rotation.z = hind ? .15 : -.12;
+      if (s < 0) m.scale.x = -1;
+      piv.add(m); piv.userData = { s, hind }; g.add(piv); d.wings.push(piv);
+    }
+  }
+  function beetleShell(parent, d, r, col, o) {
+    const halves = [];
+    for (const [s, phi] of [[1, Math.PI / 2], [-1, -Math.PI / 2]]) {
+      const piv = new THREE.Group(); piv.position.set(0, .004, 0);
+      const geo = new THREE.SphereGeometry(r, 12, 8, phi, Math.PI, 0, Math.PI / 2);
+      const half = new THREE.Mesh(geo, o || toon(col)); half.scale.set(1, .85, 1.25); half.castShadow = true;
+      const ol = new THREE.Mesh(geo, inkMat); ol.scale.setScalar(1.08); half.add(ol);
+      piv.add(half); piv.userData.s = s; parent.add(piv); halves.push(piv);
+    }
+    d.shell = halves; return halves;
+  }
+  function makeCritter(id) {
+    const C = CRITTERS[id], g = new THREE.Group(), body = new THREE.Group();
+    const d = { id, wings: [], ph: Math.random() * 6, body, open: 0 };
+    g.add(body);
+    if (id === 'dragonfly') {
+      const head = new THREE.Group(); head.position.z = .075; body.add(head);
+      for (const s of [-1, 1]) { const e = tm(S3(.024), C.col, s * .018, .008, 0); head.add(e); e.add(tm(S3(.007, 5, 4), '#ffffff', .006, .012, .014, 0)); }
+      body.add(tm(S3(.026), C.col, 0, 0, .035));
+      for (let k = 0; k < 8; k++) {
+        const seg = tm(new THREE.CylinderGeometry(.011 - k * .0006, .011 - k * .0007, .03, 6).rotateX(Math.PI / 2), k % 2 ? '#1e5f6b' : C.col, 0, 0, .005 - k * .03, 1.12);
+        body.add(seg);
+      }
+      wingPair(body, d, id, 1, .045, false, .24, .07); wingPair(body, d, id, 1, .02, true, .22, .07);
+    } else if (C.kind === 'fly') {
+      const big = id === 'luna' ? 1.3 : 1, bodyCol = id === 'luna' ? '#f3efe2' : id === 'cabbage' ? '#e3ddcd' : '#3d3a33';
+      const thorax = tm(S3(.02 * big), id === 'firefly' ? '#e0823a' : bodyCol); thorax.scale.set(1, 1, 1.3); body.add(thorax);
+      const abd = tm(S3(.016 * big), bodyCol, 0, -.003, -.045 * big); abd.scale.set(1, 1, 2.3); body.add(abd);
+      const head = tm(S3(.016 * big), id === 'firefly' ? '#2e2420' : bodyCol, 0, .004, .032 * big); body.add(head);
+      addEyes(head, d, .009 * big, .004, .01 * big, .007 * big);
+      addAntennae(head, d, (id === 'luna' ? .05 : .07) * big, id === 'luna' ? '#c9a36b' : '#2e2420', .01, .005, id === 'luna' ? 0 : .007);
+      if (id === 'luna') for (let k = 0; k < 6; k++) body.add(tm(S3(.009, 5, 4), '#fbf8ef', Math.cos(k) * .018, .012, Math.sin(k) * .02, 0));
+      if (id === 'firefly') {
+        const gm = new THREE.MeshBasicMaterial({ color: C.col2 }); d.glow = gm;
+        const lamp = new THREE.Mesh(S3(.02), gm); lamp.position.set(0, -.005, -.075); lamp.scale.set(1, .9, 1.3); body.add(lamp);
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        halo.scale.setScalar(.2); halo.position.copy(lamp.position); body.add(halo); d.halo = halo;
+        wingPair(body, d, id, 1, .005, false, .08, .07);
+      } else { wingPair(body, d, id, big, .012, false, .15, .14); wingPair(body, d, id, big, -.012, true, .13, .14); }
+    } else if (id === 'snail') {
+      const skin = '#d9c39a';
+      const foot = tm(S3(.05, 12, 8), skin, 0, .012, 0, 1.1); foot.scale.set(.7, .45, 2.2); body.add(foot);
+      const head = tm(S3(.03), skin, 0, .03, .09); body.add(head);
+      d.stalks = [];
+      for (const s of [-1, 1]) {
+        const piv = new THREE.Group(); piv.position.set(s * .012, .045, .1); piv.rotation.set(-.35, 0, s * -.3);
+        piv.add(new THREE.Mesh(new THREE.CylinderGeometry(.004, .006, .06, 5).translate(0, .03, 0), toon(skin)));
+        const eye = new THREE.Mesh(S3(.011), whiteMat); eye.position.y = .064; eye.add(new THREE.Mesh(S3(.013), inkMat));
+        const pu = new THREE.Mesh(S3(.006, 6, 5), pupilMat); pu.position.set(0, .002, .008); eye.add(pu); piv.add(eye);
+        body.add(piv); d.stalks.push(piv);
+      }
+      const shell = new THREE.Group(); shell.position.set(0, .075, -.02); body.add(shell); d.shellG = shell;
+      const ball = tm(S3(.06, 14, 10), C.col); ball.scale.set(.75, 1, 1); shell.add(ball);
+      class Spiral extends THREE.Curve { getPoint(t, v = new THREE.Vector3()) { const a = t * Math.PI * 4.4, r = .055 * (1 - t * .9); return v.set(0, Math.sin(a) * r, Math.cos(a) * r); } }
+      for (const s of [-1, 1]) { const tube = new THREE.Mesh(new THREE.TubeGeometry(new Spiral(), 60, .007, 5), toon(C.col2)); tube.position.x = s * .042; shell.add(tube); }
+    } else {
+      // beetles: ladybug, stag beetle, golden garlic beetle
+      const gold = id === 'golden', stag = id === 'stag';
+      const r = stag ? .05 : gold ? .052 : .045;
+      const shellMat = gold ? new THREE.MeshStandardMaterial({ color: C.col, metalness: .85, roughness: .25, emissive: '#7a5410', emissiveIntensity: .45 }) : null;
+      body.position.y = r * .55;
+      const halves = beetleShell(body, d, r, C.col, shellMat);
+      if (id === 'ladybug') {
+        const spots = [[.6, .9], [1.05, .55], [1.0, 1.6], [.7, 2.3], [1.2, 2.6]];   // [down from top, around from the front]
+        halves.forEach(h => spots.forEach(([th, a]) => {
+          const p = new THREE.Vector3().setFromSphericalCoords(r * 1.02, th, h.userData.s > 0 ? a : -a);
+          const sp = new THREE.Mesh(S3(.009, 6, 4), pupilMat); sp.position.set(p.x, p.y * .85, p.z * 1.25); sp.scale.set(1, .5, 1); h.children[0].parent.add(sp);
+        }));
+      }
+      if (gold) d.sparkT = 1;
+      const hidden = new THREE.Group(); hidden.visible = false; body.add(hidden); d.hiddenWings = hidden;
+      for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.1, .05).translate(.05, 0, 0), flyWingMat); w.rotation.x = -Math.PI / 2; w.position.set(0, .03, -.01); if (s < 0) w.scale.x = -1; w.userData.s = s; hidden.add(w); }
+      const pron = tm(S3(r * .6), gold ? '#8a6220' : stag ? '#3a2219' : '#1f1a17', 0, .01, r * 1.05); pron.scale.set(1.2, .7, .8); body.add(pron);
+      const head = tm(S3(r * .42), gold ? '#6b4a10' : '#1f1a17', 0, .008, r * 1.5); body.add(head);
+      if (id === 'ladybug') for (const s of [-1, 1]) pron.add(tm(S3(r * .18, 6, 4), '#fbf6ea', s * r * .35, .01, r * .25, 0));
+      addEyes(head, d, r * .22, r * .12, r * .3, r * .14);
+      addAntennae(head, d, r * .9, '#2e2420', r * .2, r * .2, r * .08);
+      if (stag) {
+        d.jaws = [];
+        for (const s of [-1, 1]) {
+          const piv = new THREE.Group(); piv.position.set(s * r * .22, 0, r * 1.75);
+          const jaw = new THREE.Mesh(new THREE.TorusGeometry(.035, .007, 5, 10, Math.PI * .7), toon(C.col2)); jaw.rotation.set(Math.PI / 2, 0, s > 0 ? -.4 : Math.PI - 1.8);
+          const jol = new THREE.Mesh(jaw.geometry, inkMat); jol.scale.setScalar(1.15); jaw.add(jol);
+          piv.add(jaw); piv.userData.s = s; body.add(piv); d.jaws.push(piv);
         }
       }
-    } else if (id === 'snail') {
-      const body = mesh(new THREE.SphereGeometry(.05, 8, 6), mat('#cdb899')); body.scale.set(.7, .5, 2); g.add(body);
-      const shell = mesh(new THREE.SphereGeometry(.06, 10, 8), mat(C.col), 0, .06, -.02); g.add(shell);
-      const swirl = mesh(new THREE.TorusGeometry(.035, .01, 6, 14), mat(C.col2), .055, .065, -.02); swirl.rotation.y = Math.PI / 2; g.add(swirl);
-      for (const s of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(.005, .005, .05, 4), mat('#cdb899'), s * .015, .04, .1));
-    } else {
-      const shellM = id === 'golden' ? new THREE.MeshStandardMaterial({ color: C.col, metalness: .75, roughness: .3, emissive: '#6b4a10', emissiveIntensity: .35 }) : mat(C.col);
-      const sz = id === 'stag' ? 1.3 : id === 'golden' ? 1.2 : 1;
-      const body = mesh(new THREE.SphereGeometry(.045 * sz, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), shellM); body.scale.set(1, .8, 1.25); g.add(body);
-      g.add(mesh(new THREE.SphereGeometry(.022 * sz, 7, 6), mat(id === 'golden' ? '#8a6220' : C.col2), 0, .01, .055 * sz));
-      if (id === 'ladybug') for (const [x, z] of [[.02, .015], [-.02, .015], [.022, -.02], [-.022, -.02], [0, -.035]])
-        g.add(mesh(new THREE.SphereGeometry(.009, 5, 4), mat('#1f1a17'), x, .03, z));
-      if (id === 'stag') for (const s of [-1, 1]) { const m = mesh(new THREE.ConeGeometry(.01, .06, 4), mat(C.col2), s * .015, .015, .1); m.rotation.x = Math.PI / 2; m.rotation.z = s * .4; g.add(m); }
+      addLegs(body, d, 3, r * .9, '#2e2420', r * 1.1, 0, .005);
     }
-    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(1.3); g.add(hit);
+    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(1.4); g.add(hit);
     g.userData = d;
     return g;
   }
-  // one animation for critters both on beds and in the terrarium; `box` limits where they roam
+  const lerpAngle = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
+  // one animation for critters on beds and in the terrarium; `box` limits where they roam
   function animCritter(c, t, dt, box) {
     const d = c.userData, C = CRITTERS[d.id];
     if (d.leaving) return;
+    animFace(d, t, dt);
     if (C.kind === 'fly') {
-      const sp = d.id === 'dragonfly' ? 1.4 : .8;
-      c.position.set(Math.sin(t * sp * .7 + d.ph) * box.x, box.y + Math.sin(t * sp * 1.4 + d.ph) * box.h, Math.sin(t * sp * 1.4 + d.ph) * Math.cos(t * sp * .7 + d.ph) * box.z);
-      c.rotation.y = Math.atan2(Math.cos(t * sp * .7 + d.ph), Math.cos(t * sp * 1.4 + d.ph)) ;
-      const flap = d.id === 'dragonfly' ? Math.sin(t * 60) * .35 : Math.sin(t * (d.id === 'firefly' ? 40 : 14) + d.ph) * .9;
-      d.wings.forEach(w => { w.rotation.z = w.userData.s * flap; });
+      const dragon = d.id === 'dragonfly';
+      if (!d.tgt || c.position.distanceTo(d.tgt) < .04) {
+        d.tgt = new THREE.Vector3((Math.random() * 2 - 1) * box.x, box.y + (Math.random() * 2 - 1) * box.h, (Math.random() * 2 - 1) * box.z);
+        if (dragon) d.hold = .8 + Math.random() * 1.4;
+      }
+      d.hold = (d.hold || 0) - dt;
+      const spd = dragon ? (d.hold > 0 ? 0 : 1.6) : d.id === 'luna' ? .22 : .32;
+      const dir = d.tgt.clone().sub(c.position), dist = dir.length();
+      if (spd > 0 && dist > .001) c.position.addScaledVector(dir.normalize(), Math.min(dist, spd * dt));
+      c.position.y += Math.sin(t * (dragon ? 6 : 9) + d.ph) * (dragon ? .0015 : .004);
+      if (dist > .001) d.yaw = lerpAngle(d.yaw ?? 0, Math.atan2(dir.x, dir.z), dt * 3);
+      c.rotation.set(dragon ? 0 : -.15, d.yaw || 0, Math.sin(t * 1.3 + d.ph) * .12);
+      // flap in bursts, then glide with wings raised
+      let ang;
+      if (dragon) ang = .08 + Math.sin(t * 75) * .22;
+      else if (d.id === 'firefly') ang = .4 + Math.sin(t * 38) * .5;
+      else { const cyc = (t * .9 + d.ph) % 3.2; ang = cyc < 2.2 ? .25 + Math.sin(t * (d.id === 'luna' ? 9 : 14) + d.ph) * .95 : .75; }
+      d.wings.forEach(w => { w.rotation.z = w.userData.s * (w.userData.hind ? ang * .9 : ang); });
+      if (d.glow) { const k = .6 + .4 * Math.max(0, Math.sin(t * 2.2 + d.ph)); d.glow.color.setRGB(1, .85 + k * .1, .25 + k * .45); d.halo.scale.setScalar(.12 + k * .16); d.halo.material.opacity = k; }
     } else {
       d.h = d.h ?? Math.random() * 6.28;
-      const spd = d.id === 'snail' ? .05 : .16;
-      c.position.x += Math.sin(d.h) * spd * dt; c.position.z += Math.cos(d.h) * spd * dt; c.position.y = box.floor;
-      if (Math.abs(c.position.x) > box.x || Math.abs(c.position.z) > box.z || Math.random() < dt * .3) {
-        d.h += 1.5 + Math.random() * 2; c.position.x = Math.max(-box.x, Math.min(box.x, c.position.x)); c.position.z = Math.max(-box.z, Math.min(box.z, c.position.z));
+      d.walkT = (d.walkT ?? 0) - dt;
+      if (d.walkT <= 0) { d.walking = !d.walking; d.walkT = d.walking ? 1.5 + Math.random() * 2.5 : .8 + Math.random() * 1.6; if (d.walking) d.h += (Math.random() - .5) * 2.2; }
+      const snail = d.id === 'snail';
+      const spd = snail ? .045 : .13;
+      if (d.walking || snail) {
+        const k = snail ? (Math.sin(t * 2 + d.ph) + 1) / 2 : 1;
+        c.position.x += Math.sin(d.h) * spd * k * dt; c.position.z += Math.cos(d.h) * spd * k * dt;
+        if (snail) d.body.scale.set(1, 1 - k * .06, 1 + k * .12);
       }
-      c.rotation.y = d.h;
+      if (Math.abs(c.position.x) > box.x || Math.abs(c.position.z) > box.z) {
+        d.h += Math.PI * (.6 + Math.random() * .6);
+        c.position.x = Math.max(-box.x, Math.min(box.x, c.position.x)); c.position.z = Math.max(-box.z, Math.min(box.z, c.position.z));
+      }
+      c.position.y = box.floor; c.rotation.y = lerpAngle(c.rotation.y, d.h, dt * 5);
+      animLegs(d, t, d.walking ? 22 : 0, d.walking ? .5 : 0);
+      if (d.stalks) d.stalks.forEach((s, k) => { s.rotation.x = -.35 + Math.sin(t * 1.5 + k * 1.7) * .22; });
+      // idle tricks: ladybugs and golden beetles pop their shell and buzz; stag beetles snap their jaws
+      if (d.shell && !d.walking && d.id !== 'stag') d.open = Math.min(1, d.open + dt * 3); else d.open = Math.max(0, d.open - dt * 4);
+      if (d.shell) d.shell.forEach(h => { h.rotation.z = h.userData.s * d.open * .7; h.rotation.x = -d.open * .25; });
+      if (d.hiddenWings) { d.hiddenWings.visible = d.open > .5; d.hiddenWings.children.forEach(w => { w.rotation.z = w.userData.s * Math.sin(t * 60) * .5; }); }
+      if (d.jaws) d.jaws.forEach(j => { j.rotation.y = j.userData.s * (d.walking ? .1 : .1 + Math.abs(Math.sin(t * 4)) * .35); });
+      if (d.sparkT !== undefined) {
+        d.sparkT -= dt;
+        if (d.sparkT < 0) { d.sparkT = .5 + Math.random() * .8; burst(c.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .06, 0)), '#fff1b0', 2, { up: .6, spread: .2, size: .012, life: .6, grav: 0 }); }
+      }
     }
   }
-  const BED_BOX = { x: .6, z: .6, y: .95, h: .2, floor: .24 };
-  const TERRA_BOX = { x: .38, z: .18, y: .42, h: .12, floor: .1 };
+  const BED_BOX = { x: .6, z: .6, y: .95, h: .2, floor: .25 };
+  const TERRA_BOX = { x: .5, z: .2, y: .48, h: .14, floor: .13 };
   function updateCritters(dt, t) {
     for (let k = bedCritters.length - 1; k >= 0; k--) {
       const c = bedCritters[k], d = c.userData;
@@ -1509,8 +1791,14 @@
       if (d.life <= 0 && !d.leaving) critterLeaves(c, `The ${CRITTERS[d.id].name} wandered off.`);
     }
     terraCritters.forEach(c => animCritter(c, t, dt, TERRA_BOX));
-    glowMats.forEach((m, k) => m.color.setRGB(.95, .85 + Math.sin(t * 3 + k) * .1, .3 + Math.max(0, Math.sin(t * 3 + k)) * .4));
+    terraSway.forEach((s, k) => { s.rotation.z = Math.sin(t * 1.2 + k * 1.7) * .06; s.rotation.x = Math.cos(t * .9 + k) * .04; });
+    motes.forEach((m, k) => {
+      m.position.y += dt * .03; m.position.x += Math.sin(t * .6 + k) * dt * .02;
+      if (m.position.y > .7) m.position.y = .15;
+      m.material.opacity = .35 + Math.sin(t * 2 + k * 1.3) * .3;
+    });
   }
+
   function critterLeaves(c, msg) {
     const d = c.userData; d.leaving = true;
     const i = bedCritters.indexOf(c); if (i >= 0) bedCritters.splice(i, 1);
@@ -1564,35 +1852,117 @@
       `${RARITY[C.rarity]}. ${first ? (C.perk ? 'Bonus: ' + C.perk + ' ' : '') + 'It’s living in the terrarium now.' : 'It joins its friend in the terrarium.'}`, 3800);
   }
 
-  // ----- terrarium by the barn -----
-  const terra = new THREE.Group(), terraInside = new THREE.Group();
+  // ----- terrarium by the barn: a little glass greenhouse on a potting table -----
+  const terra = new THREE.Group(), terraInside = new THREE.Group(), terraSway = [], motes = [];
   (function buildTerraModel() {
-    const wood = '#9c7650';
-    terra.add(box(1.5, .1, 1, wood, 0, .8, 0));
-    for (const [x, z] of [[-.65, -.4], [.65, -.4], [-.65, .4], [.65, .4]]) terra.add(box(.1, .8, .1, wood, x, .4, z));
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.2, .75, .6), new THREE.MeshStandardMaterial({ color: '#e6f6f6', transparent: true, opacity: .16, roughness: .1, metalness: .2, depthWrite: false }));
-    glass.position.y = .85 + .375; terra.add(glass);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(glass.geometry), new THREE.LineBasicMaterial({ color: '#7a6452' }));
-    edges.position.copy(glass.position); terra.add(edges);
-    terra.add(box(1.24, .05, .64, '#7a5a3e', 0, 1.62, 0));
-    terraInside.position.y = .85; terra.add(terraInside);
-    terraInside.add(box(1.16, .1, .56, '#6f9e58', 0, .05, 0));
-    terraInside.add(mesh(new THREE.DodecahedronGeometry(.09, 0), mat('#a39f96'), .35, .14, -.1));
-    const log = mesh(new THREE.CylinderGeometry(.05, .05, .4, 7), mat('#7a5a3e'), -.2, .14, .1); log.rotation.z = Math.PI / 2; log.rotation.y = .4; terraInside.add(log);
-    for (const [x, z, c] of [[-.45, -.15, '#f4b6c8'], [.1, -.18, '#f2cf6b'], [.45, .15, '#c9a8dc']]) {
-      terraInside.add(mesh(new THREE.CylinderGeometry(.006, .006, .16, 3), mat('#5f8a48'), x, .18, z));
-      terraInside.add(mesh(new THREE.SphereGeometry(.035, 6, 5), mat(c), x, .27, z));
+    const wood = '#b08a5e', woodDk = '#7a5a3e';
+    // potting table
+    terra.add(box(1.75, .09, 1.05, wood, 0, .8, 0));
+    terra.add(box(1.62, .1, .92, woodDk, 0, .71, 0));
+    for (const [x, z] of [[-.75, -.42], [.75, -.42], [-.75, .42], [.75, .42]]) {
+      terra.add(mesh(new THREE.CylinderGeometry(.045, .035, .7, 8), mat(woodDk), x, .35, z));
+      terra.add(mesh(new THREE.SphereGeometry(.05, 8, 6), mat(woodDk), x, .03, z));
+    }
+    terra.add(box(1.5, .04, .8, wood, 0, .2, 0));                 // lower shelf with a watering can and pots
+    terra.add(mesh(new THREE.CylinderGeometry(.08, .065, .12, 10), mat('#c9744c'), -.5, .28, .1));
+    terra.add(mesh(new THREE.CylinderGeometry(.06, .05, .1, 10), mat('#c9744c'), -.3, .27, -.15));
+    terra.add(mesh(new THREE.CylinderGeometry(.09, .09, .14, 10), mat('#8fbfc6'), .45, .29, 0));
+    // the case
+    const W = 1.36, H = .78, D = .7, Y = .85;
+    terra.add(box(W + .1, .08, D + .1, woodDk, 0, Y + .04, 0));
+    const glassMat = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .13, roughness: .05, metalness: .3, depthWrite: false, side: THREE.DoubleSide });
+    const pane = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); m.position.set(x, y, z); m.rotation.y = ry; terra.add(m); return m; };
+    const front = pane(W, H, 0, Y + .08 + H / 2, D / 2, 0); pane(W, H, 0, Y + .08 + H / 2, -D / 2, 0);
+    pane(D, H, W / 2, Y + .08 + H / 2, 0, Math.PI / 2); pane(D, H, -W / 2, Y + .08 + H / 2, 0, Math.PI / 2);
+    // glints on the glass
+    const glint = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .4, depthWrite: false });
+    for (const [x, w] of [[-.35, .05], [-.25, .02], [.4, .04]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(w, H * .8), glint); g.position.set(x, 0, .002); g.rotation.z = .5; front.add(g); }
+    // gabled glass roof
+    const top = Y + .08 + H;
+    for (const s of [-1, 1]) {
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(W, D * .6), glassMat); r.position.set(0, top + .1, s * D * .24); r.rotation.x = -Math.PI / 2 + s * -.55; terra.add(r);
+    }
+    const gable = new THREE.Shape(); gable.moveTo(-D / 2, 0); gable.lineTo(D / 2, 0); gable.lineTo(0, .2); gable.closePath();
+    for (const s of [-1, 1]) { const g = new THREE.Mesh(new THREE.ShapeGeometry(gable), glassMat); g.rotation.y = Math.PI / 2; g.position.set(s * W / 2, top, 0); terra.add(g); }
+    // wooden frame
+    const post = (x, z) => terra.add(box(.045, H, .045, wood, x, Y + .08 + H / 2, z));
+    for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) post(x, z);
+    post(0, D / 2); post(0, -D / 2);
+    for (const z of [-D / 2, D / 2]) terra.add(box(W + .045, .045, .045, wood, 0, top, z));
+    for (const x of [-W / 2, W / 2]) terra.add(box(.045, .045, D + .045, wood, x, top, 0));
+    terra.add(box(W + .12, .05, .05, wood, 0, top + .2, 0));
+    for (const x of [-W / 2, W / 2]) for (const s of [-1, 1]) { const b = box(.04, .04, D * .62, wood, x, top + .1, s * D * .25); b.rotation.x = s * .55; terra.add(b); }
+    terra.add(mesh(new THREE.SphereGeometry(.045, 10, 8), mat('#e8b84a'), 0, top + .26, 0));
+    // name plaque on the table
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d');
+    c.fillStyle = '#e9d6b0'; c.fillRect(0, 0, 256, 64); c.strokeStyle = '#7a5a3e'; c.lineWidth = 6; c.strokeRect(3, 3, 250, 58);
+    c.fillStyle = '#5a3f2c'; c.font = '600 30px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Critter Garden', 128, 34);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
+    plaque.position.set(0, .71, .465); terra.add(plaque);
+
+    // ----- inside: layered pebbles, soil and moss, with a tiny garden -----
+    terraInside.position.y = Y + .08; terra.add(terraInside);
+    terraInside.add(box(W - .02, .04, D - .02, '#a39c90', 0, .02, 0));
+    terraInside.add(box(W - .02, .06, D - .02, '#5e4030', 0, .07, 0));
+    for (let k = 0; k < 14; k++) terraInside.add(mesh(new THREE.DodecahedronGeometry(.018 + hash(k + 60) * .012, 0), mat(k % 2 ? '#c9c1b2' : '#8f877b'), (hash(k + 61) - .5) * (W - .08), .025, D / 2 - .03));
+    const mossCols = ['#6f9e58', '#7fae62', '#5f8f4a', '#8dbb6a'];
+    for (let k = 0; k < 11; k++) {
+      const m = tm(new THREE.IcosahedronGeometry(.1 + hash(k + 70) * .06, 1), mossCols[k % 4], (hash(k + 71) - .5) * (W - .2), .1, (hash(k + 72) - .5) * (D - .2), 1.05);
+      m.scale.y = .35; terraInside.add(m);
+    }
+    // little pond with a pebble rim
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(.12, 20), new THREE.MeshBasicMaterial({ color: '#8ecbcb' })); pond.rotation.x = -Math.PI / 2; pond.position.set(.36, .135, .08); terraInside.add(pond);
+    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28; terraInside.add(tm(new THREE.DodecahedronGeometry(.025, 0), '#b8b0a2', .36 + Math.cos(a) * .13, .135, .08 + Math.sin(a) * .13, 1.1)); }
+    // mossy log with mushrooms
+    const log = tm(new THREE.CylinderGeometry(.055, .06, .42, 10), '#8a6444', -.25, .17, -.12); log.rotation.z = Math.PI / 2; log.rotation.y = .35; terraInside.add(log);
+    const mush = (x, z, s, cap) => {
+      const g = new THREE.Group(); g.position.set(x, .12, z); g.scale.setScalar(s);
+      g.add(tm(new THREE.CylinderGeometry(.018, .024, .08, 8), '#f2ead8', 0, .04, 0));
+      const cp = tm(new THREE.SphereGeometry(.05, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cap, 0, .075, 0); g.add(cp);
+      if (cap === '#d8453a') for (let k = 0; k < 5; k++) { const a = k * 1.3; const dot = new THREE.Mesh(S3(.008, 5, 4), whiteMat); dot.position.set(Math.cos(a) * .03, .033, Math.sin(a) * .03); cp.add(dot); }
+      terraInside.add(g); terraSway.push(g);
+    };
+    mush(-.42, .12, 1.1, '#d8453a'); mush(-.34, .18, .7, '#d8453a'); mush(-.05, -.2, .8, '#b98a5a'); mush(.12, .2, .6, '#d8453a');
+    // ferns
+    const frondTex = wingTex((x, w, h) => {
+      x.strokeStyle = '#4f7f3c'; x.lineWidth = 4; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, 4); x.stroke();
+      x.fillStyle = '#6fa854';
+      for (let y = h - 14; y > 8; y -= 11) { const s = (y / h) * w * .42; for (const d of [-1, 1]) { x.beginPath(); x.ellipse(w / 2 + d * s / 2, y, s / 2, 5, d * -.4, 0, 7); x.fill(); } }
+    }, 64, 256);
+    const frondMat = new THREE.MeshBasicMaterial({ map: frondTex, transparent: true, alphaTest: .4, side: THREE.DoubleSide });
+    const fern = new THREE.Group(); fern.position.set(.5, .11, -.18); terraInside.add(fern); terraSway.push(fern);
+    for (let k = 0; k < 7; k++) {
+      const piv = new THREE.Group(); piv.rotation.y = k / 7 * 6.28; fern.add(piv);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(.1, .36).translate(0, .18, 0), frondMat); f.rotation.x = -.55 - hash(k) * .3; piv.add(f);
+    }
+    // flowers and grass tufts
+    for (const [x, z, col] of [[-.55, -.2, '#f4b6c8'], [.05, .12, '#f2cf6b'], [.22, -.22, '#c9a8dc'], [-.1, .25, '#fbf6ea']]) {
+      const fl = new THREE.Group(); fl.position.set(x, .12, z); terraInside.add(fl); terraSway.push(fl);
+      fl.add(mesh(new THREE.CylinderGeometry(.005, .006, .2, 4).translate(0, .1, 0), mat('#5f8a48')));
+      for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; fl.add(tm(S3(.022, 6, 5), col, Math.cos(a) * .025, .2, Math.sin(a) * .025, 0)); }
+      fl.add(tm(S3(.016, 6, 5), '#f2cf6b', 0, .205, 0, 0));
+    }
+    for (let k = 0; k < 8; k++) {
+      const t = new THREE.Group(); t.position.set((hash(k + 90) - .5) * (W - .2), .12, (hash(k + 91) - .5) * (D - .2)); terraInside.add(t); terraSway.push(t);
+      for (let j = 0; j < 4; j++) { const b = mesh(new THREE.ConeGeometry(.012, .1 + hash(k * 4 + j) * .06, 4), mat('#6fae55'), (j - 1.5) * .015, .06, 0); b.rotation.z = (j - 1.5) * .25; t.add(b); }
+    }
+    // drifting sparkle motes
+    const moteMat = () => new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .5 });
+    for (let k = 0; k < 12; k++) {
+      const m = new THREE.Sprite(moteMat()); m.scale.setScalar(.035); m.position.set((hash(k + 120) - .5) * (W - .2), .15 + hash(k + 121) * .5, (hash(k + 122) - .5) * (D - .2));
+      terraInside.add(m); motes.push(m);
     }
   })();
-  terra.position.set(3.1, 0, -5.6); terra.rotation.y = -.5;
+  terra.position.set(3.1, 0, -5.7); terra.rotation.y = -.5;
   terra.userData = { kind: 'terrarium' }; scene.add(terra); clickables.push(terra);
   function buildTerrarium() {
     terraCritters.forEach(c => c.parent && c.parent.remove(c)); terraCritters.length = 0;
     Object.keys(CRITTERS).filter(id => S.bugbook[id]).forEach(id => {
-      const c = makeCritter(id); c.scale.setScalar(.8); c.position.set((Math.random() - .5) * .6, .1, (Math.random() - .5) * .3);
+      const c = makeCritter(id); c.scale.setScalar(.85); c.position.set((Math.random() - .5) * .8, TERRA_BOX.y, (Math.random() - .5) * .3);
       terraInside.add(c); terraCritters.push(c);
     });
   }
+
   function renderTerra() {
     const el = $('#inspect'); el.hidden = false;
     const ids = Object.keys(CRITTERS), have = ids.filter(id => S.bugbook[id]);
@@ -1604,8 +1974,9 @@
   function enterTerra() {
     if (inspecting !== null) return;
     inspecting = 'terra'; savedCam = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };
-    ZOOM.min = 2; cam.target.copy(terra.position).setY(1.2); cam.r = 3.4; cam.el = .42;
+    ZOOM.min = 2; cam.target.copy(terra.position).setY(1.25); cam.r = 3.6; cam.el = .42;
     cam.az = terra.rotation.y + .15;
+    viewLock = { az: cam.az, target: cam.target.clone() };
     document.body.classList.add('inspecting'); hoverPlane.visible = false; tipEl.hidden = true; sfx.tap();
     renderTerra();
   }
@@ -1858,7 +2229,7 @@
     if (d > ROAM) cam.target.multiplyScalar(ROAM / d);
   }
   const zoomBy = f => { cam.r = clamp(cam.r * f, ZOOM.min, ZOOM.max); };
-  const turn = (dx, dy) => { cam.az -= dx * .006; cam.el = clamp(cam.el + dy * .004, .35, 1.4); };
+  const turn = (dx, dy) => { cam.az -= dx * .006; cam.el = clamp(cam.el + dy * .004, .3, 1.52); };
   const twoInfo = () => {
     const [a, b] = [...pointers.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
@@ -1869,6 +2240,11 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, rotate: e.button === 2 || e.button === 1 || e.shiftKey };
+    // in a close-up, dragging turns the view, unless the drag starts on aphids (swipe them away)
+    if (drag && pointers.size === 1 && inspecting !== null) {
+      const b = inspecting !== 'terra' && insMode === 'swat' && bugAt(e.clientX, e.clientY);
+      drag.rotate = !(b && PESTS[b.userData.type].swipe);
+    }
     else if (pointers.size === 2) { if (drag) drag.moved = true; two = twoInfo(); }
   });
   canvas.addEventListener('pointermove', e => {
