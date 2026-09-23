@@ -802,6 +802,7 @@
     const shape = new THREE.Shape(); shape.moveTo(-1.95, 0); shape.lineTo(1.95, 0); shape.lineTo(0, 1.5); shape.closePath();
     const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: 3.2, bevelEnabled: false }); roofGeo.translate(0, 0, -1.6);
     barn.add(mesh(roofGeo, mat('#6b4a3d'), 0, 2.3, 0));
+    const barnSnow = mesh(roofGeo, mat('#f4f8fa'), 0, 2.36, 0); barnSnow.scale.set(1.03, 1.02, 1.02); barnSnow.visible = false; barn.add(barnSnow); barn.userData.snow = barnSnow;
     const gable = new THREE.Shape(); gable.moveTo(-1.7, 0); gable.lineTo(1.7, 0); gable.lineTo(0, 1.3); gable.closePath();
     const gGeo = new THREE.ExtrudeGeometry(gable, { depth: 2.9, bevelEnabled: false }); gGeo.translate(0, 0, -1.45);
     barn.add(mesh(gGeo, mat(red), 0, 2.3, 0));
@@ -892,19 +893,25 @@
     if (!isFree(x, z, .6) || Math.abs(Math.atan2(Math.sin(a - 1.02), Math.cos(a - 1.02))) < .75) continue;  // keep the view from the camera clear
     const t = new THREE.Group(), s = .8 + hash(k + 50) * .5;
     t.add(mesh(new THREE.CylinderGeometry(.14, .2, 1.1, 6), mat('#7a5a3e'), 0, .55, 0));
-    const leaf = k % 3 === 0 ? '#c9a15a' : k % 2 ? '#6f9e58' : '#82b066';   // an autumn tree here and there
-    t.add(mesh(new THREE.IcosahedronGeometry(.95, 0), mat(leaf), 0, 1.65, 0));
-    t.add(mesh(new THREE.IcosahedronGeometry(.65, 0), mat(leaf), .1, 2.35, .05));
+    const lm = seeThrough(new THREE.MeshStandardMaterial({ color: '#6f9e58', roughness: .92, flatShading: true }));   // recoloured each season
+    t.add(mesh(new THREE.IcosahedronGeometry(.95, 0), lm, 0, 1.65, 0));
+    t.add(mesh(new THREE.IcosahedronGeometry(.65, 0), lm, .1, 2.35, .05));
+    const snow = new THREE.Group(); snow.visible = false; t.add(snow);
+    for (const [r, y, dx] of [[.8, 2.05, 0], [.5, 2.72, .1]]) { const c = mesh(new THREE.SphereGeometry(r, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.6), mat('#f4f8fa'), dx, y, .05); c.scale.y = .55; snow.add(c); }
+    const bloom = new THREE.Group(); bloom.visible = false; t.add(bloom);
+    for (let j = 0; j < 9; j++) { const a2 = j * 2.4, y2 = 1.5 + (j % 3) * .35; bloom.add(mesh(new THREE.SphereGeometry(.09, 5, 4), mat('#f7c6d6'), Math.cos(a2) * .82, y2, Math.sin(a2) * .82)); }
+    t.userData = { lm, snow, bloom, k };
     t.position.set(x, 0, z); t.scale.setScalar(s); t.rotation.y = hash(k) * 6;
     scene.add(t); trees.push(t);
   }
-  const flowerCols = ['#c9a8dc', '#f6f0e4', '#f2c65f', '#ef9fb0'];
+  const flowerCols = ['#c9a8dc', '#f6f0e4', '#f2c65f', '#ef9fb0'], flowers = [];
   for (let k = 0; k < 70; k++) {
     const a = hash(k + 300) * Math.PI * 2, r = 2 + Math.sqrt(hash(k + 400)) * 9.3;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!isFree(x, z, .2)) continue;
-    scene.add(mesh(new THREE.CylinderGeometry(.015, .015, .22, 3), mat('#5f8a48'), x, .11, z));
-    scene.add(mesh(new THREE.SphereGeometry(.07, 6, 4), mat(flowerCols[k % 4]), x, .24, z));
+    const fl = new THREE.Group(); fl.position.set(x, 0, z); fl.userData.k = k; scene.add(fl); flowers.push(fl);
+    fl.add(mesh(new THREE.CylinderGeometry(.015, .015, .22, 3), mat('#5f8a48'), 0, .11, 0));
+    fl.add(mesh(new THREE.SphereGeometry(.07, 6, 4), mat(flowerCols[k % 4]), 0, .24, 0));
   }
   for (let k = 0; k < 9; k++) {   // stepping stones: field → stall
     const t = k / 8, x = FIELD.x + 3.5 + t * 3.5 + Math.sin(k) * .2, z = FIELD.z + 4 + t * 1.2;
@@ -919,6 +926,7 @@
     w.add(mesh(new THREE.CylinderGeometry(.6, .6, .05, 10), mat('#5c8f98'), 0, .45, 0));
     for (const s of [-1, 1]) w.add(box(.1, 1.5, .1, '#8e6843', s * .65, .9, 0));
     const roof = mesh(new THREE.ConeGeometry(1, .6, 4), mat('#6b4a3d'), 0, 1.9, 0); roof.rotation.y = Math.PI / 4; w.add(roof);
+    const wsnow = mesh(new THREE.ConeGeometry(1.04, .5, 4), mat('#f4f8fa'), 0, 1.99, 0); wsnow.rotation.y = Math.PI / 4; wsnow.visible = false; w.add(wsnow); w.userData_snow = wsnow;
     const axle = mesh(new THREE.CylinderGeometry(.06, .06, 1.3, 8), mat('#7a5a3e'), 0, 1.45, 0); axle.rotation.z = Math.PI / 2; w.add(axle);
     const handle = new THREE.Group(); handle.position.set(.7, 1.45, 0); w.add(handle);
     handle.add(box(.04, .3, .04, '#5a5f66', 0, -.15, 0)); handle.add(box(.04, .04, .18, '#c0392b', 0, -.3, .09));
@@ -943,6 +951,19 @@
   }
 
   // ----- rain -----
+  // falling snow for winter
+  const FLAKES = 900, snowGeo = new THREE.BufferGeometry(), snowPos = new Float32Array(FLAKES * 3);
+  for (let k = 0; k < FLAKES; k++) snowPos.set([(Math.random() - .5) * 34, Math.random() * 16, (Math.random() - .5) * 34], k * 3);
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snowfall = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: '#ffffff', size: .09, transparent: true, opacity: .9, depthWrite: false }));
+  snowfall.visible = false; scene.add(snowfall);
+  // fallen leaves for autumn
+  const leafLitter = new THREE.Group(); leafLitter.visible = false; scene.add(leafLitter);
+  for (let k = 0; k < 90; k++) {
+    const a = hash(k + 700) * Math.PI * 2, r = 1.5 + Math.sqrt(hash(k + 701)) * 10;
+    const lf = new THREE.Mesh(new THREE.CircleGeometry(.07 + hash(k + 702) * .05, 5), mat(['#d9822b', '#c9541f', '#e8b43a', '#a8612a'][k % 4], { side: THREE.DoubleSide }));
+    lf.rotation.set(-Math.PI / 2, 0, hash(k) * 6); lf.scale.y = .6; lf.position.set(Math.cos(a) * r, .015, Math.sin(a) * r); leafLitter.add(lf);
+  }
   const DROPS = 700;
   const rainGeo = new THREE.BufferGeometry(), rainPos = new Float32Array(DROPS * 6);
   for (let k = 0; k < DROPS; k++) {
@@ -1031,6 +1052,31 @@
       m.visible = on; if (id === 'nets') m.userData.rod.visible = on;
       if (on && pop === id) tween(.7, k => m.scale.setScalar(Math.max(.01, easeOutBack(k))));
     }
+  }
+
+  // ================= SEASONS =================
+  const SEASON_LOOK = {
+    Spring: { grass: '#a8d77e', side: '#8b6a4b', sky: '#cfe8e8', trees: ['#7cc15e', '#8fcf6a', '#6fb455'], bloom: .45, flowers: 1, shallow: '#a6dcd6', deep: '#4f9fae' },
+    Summer: { grass: '#8cbf58', side: '#8b6a4b', sky: '#c4e5ec', trees: ['#4f8f3f', '#5d9c46', '#467f39'], bloom: 0, flowers: .7, shallow: '#9ad9d2', deep: '#3f95a8' },
+    Autumn: { grass: '#b9c46a', side: '#8b6a4b', sky: '#dde4d6', trees: ['#e0913a', '#d8642e', '#e8c050', '#b7462b'], bloom: 0, flowers: .3, shallow: '#a9d6cf', deep: '#56979f' },
+    Winter: { grass: '#eef3f5', side: '#9b8570', sky: '#dfe9ee', trees: ['#7f9a86', '#8aa391', '#76917e'], bloom: 0, flowers: 0, shallow: '#d3ecf0', deep: '#6fa6b6' }
+  };
+  const SEA = { shallow: new THREE.Color('#a6dcd6'), deep: new THREE.Color('#4f9fae') };
+  let lookSeason = null;
+  function applySeason(season) {
+    if (season === lookSeason) return; lookSeason = season;
+    const L = SEASON_LOOK[season], winter = season === 'Winter';
+    island.material[1].color.set(L.grass); island.material[0].color.set(L.side);
+    SKY_SUN.set(L.sky);
+    trees.forEach((t, j) => {
+      const u = t.userData; u.lm.color.set(L.trees[j % L.trees.length]);
+      u.snow.visible = winter; u.bloom.visible = hash(j + 33) < L.bloom;
+    });
+    flowers.forEach(f => { f.visible = hash(f.userData.k + 811) < L.flowers; });
+    floaters.forEach(f => { f.visible = !winter; });
+    barn.userData.snow.visible = winter; if (wellG.userData_snow) wellG.userData_snow.visible = winter;
+    snowfall.visible = winter; leafLitter.visible = season === 'Autumn';
+    SEA.shallow.set(L.shallow); SEA.deep.set(L.deep); waterMat.uniforms.shallow.value.copy(SEA.shallow);
   }
 
   // ----- hover highlight -----
@@ -1126,14 +1172,26 @@
   const frostMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#bfe3f5', emissiveIntensity: .4, flatShading: true });
   // winter: each outdoor plant sits in a faceted shell of ice with frost crystals round its base
   function iceShell(ox, oz, vs, size, seed) {
-    const g = new THREE.Group(); g.position.set(ox, 0, oz);
+    const g = new THREE.Group(); g.position.set(ox, 0, oz); g.userData.ice = true;
     const h = (.12 + [0, .28, .55, .85, .8][vs] * .95) * size, r = .12 * size + h * .45;
-    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), iceMat); dome.scale.set(r, h * .6, r); dome.position.y = h * .45; dome.rotation.y = hash(seed) * 6; g.add(dome);
     for (let k = 0; k < 6; k++) {
       const a = k / 6 * 6.28 + hash(seed + k), c = new THREE.Mesh(new THREE.ConeGeometry(.018, .07 + hash(seed * 3 + k) * .06, 4), frostMat);
       c.position.set(Math.cos(a) * r * 1.05, .03, Math.sin(a) * r * 1.05); c.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); g.add(c);
     }
     return g;
+  }
+  // wrap every part of a plant in its own glassy ice sleeve, and hang icicles off the leaf tips
+  const icicleGeo = new THREE.ConeGeometry(.012, .07, 5);
+  function encaseInIce(plant) {
+    plant.children.slice().forEach(m => {
+      if (!m.isMesh || !m.geometry) return;
+      const ice = new THREE.Mesh(m.geometry, iceMat); ice.renderOrder = 3;
+      if (m.geometry.type === 'BoxGeometry') {
+        const pr = m.geometry.parameters; ice.scale.set(1.7, 1.06, 3.4);          // thin leaf: thicken the ice across it
+        const tip = new THREE.Mesh(icicleGeo, iceMat); tip.rotation.x = Math.PI; tip.position.set(0, pr.height * .96, .02); m.add(tip);
+      } else ice.scale.setScalar(1.22);
+      m.add(ice);
+    });
   }
   function refreshPlot(i, anim) {
     const p = S.plots[i], v = plotViews[i], vr = V[p.v];
@@ -1160,7 +1218,10 @@
       }
     });
     v.frozen = !p.gh && !p.dead && seasonInfo().season === 'Winter';
-    if (v.frozen) OFFS.forEach(([ox, oz], k) => v.holder.add(iceShell(ox, oz, vs, size, i * 10 + k)));
+    if (v.frozen) {
+      OFFS.forEach(([ox, oz], k) => v.holder.add(iceShell(ox, oz, vs, size, i * 10 + k)));      // frost crystals on the soil
+      v.holder.children.forEach(plant => { if (!plant.isGroup || plant.userData.ice) return; plant.userData.ice = true; encaseInIce(plant); });
+    }
   }
 
   // ================= FX =================
@@ -2695,7 +2756,7 @@
       case 'nextday': closePanel(); sleep(); return;
       case 'season': {
         const si = seasonInfo(), idx = SEASONS.indexOf(val);
-        S.day = (si.year - 1) * SEASON_LEN * 4 + idx * SEASON_LEN + 1; refreshAll(); toast(`It\u2019s now ${val}.`); break;
+        S.day = (si.year - 1) * SEASON_LEN * 4 + idx * SEASON_LEN + 1; applySeason(val); refreshAll(); toast(`It\u2019s now ${val}.`); break;
       }
       case 'rain': S.rain = !S.rain; if (S.rain) planted().forEach(p => { if (!p.gh) p.watered = true; }); refreshAll(); break;
       case 'evt':
@@ -2787,6 +2848,7 @@
       if (S.rain) S.plots.forEach(p => { if (!p.locked && !p.gh && p.stage >= 0 && !p.dead) p.watered = true; });
       if (S.buildings.compost) { const make = Math.min(2, Math.floor(S.scraps / 3)); S.scraps -= make * 3; S.compost += make; }
       refreshOrders(true);
+      applySeason(seasonInfo().season);
       if (S.buildings.greenhouse) { S.ghDirt++; updateGhLook(); }
       S.plots.forEach((_, i) => refreshPlot(i));
       grown.forEach(i => plotViews[i].holder.scale.setScalar(.01));   // hidden until the morning reveal
@@ -3114,6 +3176,7 @@
   showUpgrades();
   buildTerrarium();
   showBuildings();
+  applySeason(seasonInfo().season);
   if (S.stormDay === S.day && S.upgrades.nets) upModels.nets.userData.netPiv.scale.z = 1;   // still mid-storm after a reload
   if (!S.orders.length) refreshOrders(false); else updateBoard();
   updateHUD();
@@ -3131,7 +3194,14 @@
     stormMix += ((stormOn ? 1 : 0) - stormMix) * Math.min(1, dt * 2);
     scene.background.copy(SKY_SUN).lerp(SKY_RAIN, rainMix).lerp(SKY_STORM, stormMix); scene.fog.color.copy(scene.background);
     sun.intensity = .85 - rainMix * .45 - stormMix * .2; hemi.intensity = .78 - rainMix * .15 - stormMix * .2;
-    rain.visible = rainMix > .05; rain.material.opacity = .6 * rainMix;
+    if (snowfall.visible) {
+      for (let k = 0; k < FLAKES; k++) {
+        const o = k * 3; snowPos[o + 1] -= dt * (.9 + (k % 5) * .15); snowPos[o] += Math.sin(t * .7 + k) * dt * .25;
+        if (snowPos[o + 1] < -1) snowPos[o + 1] += 17;
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+    }
+    rain.visible = rainMix > .05 && lookSeason !== 'Winter'; rain.material.opacity = .6 * rainMix;
     if (rain.visible) {
       for (let k = 0; k < DROPS; k++) {
         const o = k * 6; rainPos[o + 1] -= dt * 16; rainPos[o + 4] -= dt * 16;
@@ -3207,7 +3277,7 @@
     const u = waterMat.uniforms;
     u.time.value = waterTime; u.fogColor.value.copy(scene.fog.color); u.fogNear.value = scene.fog.near; u.fogFar.value = scene.fog.far;
     u.dim.value = Math.max(rainMix * .7, stormMix);
-    u.deep.value.set('#4f9fae').lerp(SKY_STORM, stormMix * .4);
+    u.deep.value.copy(SEA.deep).lerp(SKY_STORM, stormMix * .4);
     horizon.material.color.copy(u.deep.value).lerp(scene.fog.color, .85);
     // depth pass without the water (shadows reused), then the real frame
     water.visible = horizon.visible = false; rain.visible && (rain.userData.was = true, rain.visible = false);
