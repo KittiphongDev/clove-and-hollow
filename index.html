@@ -79,6 +79,7 @@
   .tools .act { box-shadow: none; }
   .tools .act:active { transform: translateY(2px); box-shadow: none; }
   .seeds { display: flex; gap: 6px; padding: 7px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .seeds > .seed:first-child { margin-left: auto; } .seeds > .seed:last-child { margin-right: auto; }
   .seed {
     width: 74px; flex: none; border: 2px solid var(--edge); border-radius: 14px; background: var(--paper-2);
     padding: 5px 3px 4px; display: grid; justify-items: center; gap: 0; position: relative;
@@ -215,9 +216,14 @@
   .soilbar { display: inline-block; width: 44px; height: 6px; border-radius: 9px; background: #e6dcc6; overflow: hidden; }
   .soilbar i { display: block; height: 100%; background: #7a5034; }
   .act.dirt { background: #eadcc5; }
-  .wbar { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 4px; border-radius: 9px; background: rgba(61,48,42,.18); overflow: hidden; }
-  .wbar i { display: block; height: 100%; width: 100%; background: #3f97b5; border-radius: 9px; transition: width .2s; }
-  .wbar.empty { background: #e7a79b; }
+  .ticon { display: inline-flex; align-items: center; gap: 3px; }
+  .wgauge { position: relative; width: 9px; height: 30px; border: 2px solid var(--edge); border-radius: 6px; background: #fff; overflow: hidden; flex: none; }
+  .wgauge i { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: linear-gradient(#9adcee, #3f97b5); transition: height .25s; }
+  .wgauge::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 5px, rgba(61,48,42,.18) 5px 6px); }
+  .wgauge.empty { border-color: #b3412c; animation: gaugeBlink 1.2s ease-in-out infinite; }
+  @keyframes gaugeBlink { 50% { background: #f3d0c4; } }
+  @media (max-width: 640px) { .wgauge { height: 24px; width: 8px; } }
+  @media (prefers-reduced-motion: reduce) { .wgauge.empty { animation: none; } }
   .i { width: 18px; height: 18px; vertical-align: -4px; display: inline-block; }
   .i.lg { width: 34px; height: 34px; vertical-align: middle; }
 
@@ -336,7 +342,7 @@
   <div class="dock">
     <div class="card seeds" id="seeds" role="toolbar" aria-label="Choose which garlic to plant"></div>
     <div class="card tools" role="toolbar" aria-label="Tools">
-    <button class="act tool" data-tool="water" aria-pressed="false"><span class="wbar" aria-hidden="true"><i id="wfill"></i></span><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg>Water</button>
+    <button class="act tool" data-tool="water" aria-pressed="false"><span class="ticon"><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg><span class="wgauge" aria-hidden="true"><i id="wfill"></i></span></span>Water</button>
     <button class="act tool harvest" data-tool="harvest" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M14 22c0-10 20-10 20 0" fill="none" stroke="#3d302a" stroke-width="2.6"/><circle cx="18" cy="21" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><circle cx="29" cy="20" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><path d="M7 23h34l-4 16a3 3 0 0 1-3 2H14a3 3 0 0 1-3-2z" fill="#c8955c" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 30h26M13 36h22" stroke="#9b6d3e" stroke-width="2"/></svg>Harvest</button>
     <button class="act tool lens" data-tool="inspect" aria-pressed="false"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12" fill="#dff1f4" stroke="#3d302a" stroke-width="3"/><path d="M29 29l12 12" stroke="#3d302a" stroke-width="6" stroke-linecap="round"/><path d="M29 29l12 12" stroke="#b08a61" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="3" ry="4" fill="#86c24f" stroke="#3d302a" stroke-width="1.4"/><path d="M14 15a7 7 0 0 1 6-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Inspect</button>
     <button class="act tool dirt" data-tool="compost" id="compostTool" hidden aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 18h28l-3 22a3 3 0 0 1-3 2.5H16a3 3 0 0 1-3-2.5z" fill="#c9a77a" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 18c2-6 7-8 12-8s10 2 12 8" fill="#4a3526" stroke="#3d302a" stroke-width="2.4"/><circle cx="20" cy="13" r="2" fill="#86b25c"/><circle cx="28" cy="14" r="2" fill="#d98c3a"/></svg>Compost<span class="ct" id="compostCt">0</span></button>
@@ -877,7 +883,7 @@
   cat.userData = { kind: 'cat' }; scene.add(cat); clickables.push(cat);
 
   // ----- trees, flowers, path -----
-  const blocked = [[barn.position.x, barn.position.z, 3.6], [stall.position.x, stall.position.z, 2.6], [FIELD.x, FIELD.z, 5.2], [GH.x, GH.z, 3.9], [7.9, .9, 1], [.4, 7.4, 1.2]];
+  const blocked = [[barn.position.x, barn.position.z, 3.6], [stall.position.x, stall.position.z, 2.6], [FIELD.x, FIELD.z, 5.2], [GH.x, GH.z, 3.9], [7.9, .9, 1], [.4, 7.4, 1.2], [3.0, -6.1, 2.3]];
   const isFree = (x, z, pad = 0) => blocked.every(([bx, bz, r]) => Math.hypot(x - bx, z - bz) > r + pad);
   const trees = [];
   for (let k = 0; k < 16; k++) {
@@ -1223,7 +1229,7 @@
     $('#coins').textContent = S.coins; $('#cloves').textContent = sum(S.cloves); $('#bulbs').textContent = bulbTotal();
     $('#lv').textContent = 'Lv ' + S.level; $('#xpfill').style.width = Math.min(100, S.xp / xpNeed(S.level) * 100) + '%';
     $('#xptxt').textContent = `${S.xp}/${xpNeed(S.level)} XP`; $('#compostCt').textContent = S.compost;
-    $('#wfill').style.width = (S.water / WATER_MAX * 100) + '%'; $('#wfill').parentNode.classList.toggle('empty', S.water < 1);
+    $('#wfill').style.height = (S.water / WATER_MAX * 100) + '%'; $('#wfill').parentNode.classList.toggle('empty', S.water < 1);
     $('#hint').textContent = nextStep();
     renderSeeds();
     document.querySelectorAll('.act.tool').forEach(b => b.setAttribute('aria-pressed', S.tool === b.dataset.tool));
@@ -2082,6 +2088,7 @@
     }
     terraCritters.forEach(c => animCritter(c, t, dt, TERRA_BOX));
     jarCritters.forEach(c => sleepCritter(c, t, dt));
+    if (terra.userData.vane) terra.userData.vane.rotation.y = Math.sin(t * .4) * 1.2;
     terraSway.forEach((s, k) => { s.rotation.z = Math.sin(t * 1.2 + k * 1.7) * .06; s.rotation.x = Math.cos(t * .9 + k) * .04; });
     motes.forEach((m, k) => {
       m.position.y += dt * .03; m.position.x += Math.sin(t * .6 + k) * dt * .02;
@@ -2162,7 +2169,9 @@
     terra.add(box(1.5, .04, .8, wood, 0, .2, 0));                 // lower shelf with a watering can and pots
     terra.add(mesh(new THREE.CylinderGeometry(.09, .09, .14, 10), mat('#8fbfc6'), .6, .29, -.15));
     terra.add(jarShelf);
-    // the case (swapped for a dome once upgraded)
+    // everything built so far is the potting table; it and the case give way to the butterfly house when upgraded
+    const tableG = new THREE.Group(); while (terra.children.length) tableG.add(terra.children[0]); terra.add(tableG); terra.userData.tableG = tableG;
+    // the case
     const caseG = new THREE.Group(); terra.add(caseG); terra.userData.caseG = caseG;
     const W = 1.36, H = .78, D = .7, Y = .85;
     caseG.add(box(W + .1, .08, D + .1, woodDk, 0, Y + .04, 0));
@@ -2189,26 +2198,56 @@
     caseG.add(box(W + .12, .05, .05, wood, 0, top + .2, 0));
     for (const x of [-W / 2, W / 2]) for (const s of [-1, 1]) { const b = box(.04, .04, D * .62, wood, x, top + .1, s * D * .25); b.rotation.x = s * .55; caseG.add(b); }
     caseG.add(mesh(new THREE.SphereGeometry(.045, 10, 8), mat('#e8b84a'), 0, top + .26, 0));
-    // the dome upgrade: a big glass bell on a round wooden base with brass trim
+    // the upgrade: a walk-in butterfly house, a little Victorian glasshouse with a glass dome and an arched door
     const domeG = new THREE.Group(); domeG.visible = false; terra.add(domeG); terra.userData.domeG = domeG;
-    const dome = new THREE.Group(); dome.scale.set(1, 1, .62); domeG.add(dome);
-    dome.add(mesh(new THREE.CylinderGeometry(.9, .95, .1, 36), mat('#7a5a3e'), 0, Y + .05, 0));
-    const trim = mesh(new THREE.TorusGeometry(.86, .025, 6, 40), mat('#c9a64a'), 0, Y + .11, 0); trim.rotation.x = Math.PI / 2; dome.add(trim);
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(.86, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .14, roughness: .03, metalness: .35, depthWrite: false, side: THREE.DoubleSide }));
-    bell.position.y = Y + .1; bell.scale.y = 1.12; bell.renderOrder = 2; dome.add(bell);
-    for (const [a, w] of [[-.5, .05], [-.35, .02]]) {
-      const gl = new THREE.Mesh(new THREE.TorusGeometry(.8, w * .5, 4, 20, .9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .45, depthWrite: false }));
-      gl.position.set(0, Y + .1, 0); gl.rotation.set(0, a, Math.PI / 2 + .5); dome.add(gl);
+    {
+      const HW = 1.5, HD = 1.2, KNEE = .35, WALL = 1.5, TOP = KNEE + WALL, FR = '#eef0ea';
+      const hg = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .16, roughness: .04, metalness: .3, depthWrite: false, side: THREE.DoubleSide });
+      const add = (m) => { domeG.add(m); return m; };
+      add(mesh(new THREE.BoxGeometry(HW * 2 + .2, .06, HD * 2 + .2), mat('#d8d0c0'), 0, .03, 0));                      // stone floor
+      for (const [w, d, x, z] of [[HW * 2, .1, 0, -HD], [.1, HD * 2, -HW, 0], [.1, HD * 2, HW, 0], [HW - .45, .1, -(HW + .45) / 2, HD], [HW - .45, .1, (HW + .45) / 2, HD]])
+        add(box(w, KNEE, d, '#b5654a', x, KNEE / 2, z));                                                                   // brick knee wall
+      const pane = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), hg); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 2; add(m); };
+      pane(HW * 2, WALL, 0, KNEE + WALL / 2, -HD, 0); pane(HD * 2, WALL, -HW, KNEE + WALL / 2, 0, Math.PI / 2); pane(HD * 2, WALL, HW, KNEE + WALL / 2, 0, Math.PI / 2);
+      for (const sx of [-1, 1]) pane(HW - .45, WALL, sx * (HW + .45) / 2, KNEE + WALL / 2, HD, 0);
+      const roof = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HD * 2), hg); roof.rotation.x = -Math.PI / 2; roof.position.y = TOP; roof.renderOrder = 2; add(roof);
+      // white frame: posts, rails and mullions
+      for (let k = 0; k <= 5; k++) { const x = -HW + k * HW * 2 / 5; add(box(.06, WALL, .06, FR, x, KNEE + WALL / 2, -HD)); if (Math.abs(x) > .5) add(box(.06, WALL, .06, FR, x, KNEE + WALL / 2, HD)); }
+      for (let k = 0; k <= 4; k++) { const z = -HD + k * HD * 2 / 4; add(box(.06, WALL, .06, FR, -HW, KNEE + WALL / 2, z)); add(box(.06, WALL, .06, FR, HW, KNEE + WALL / 2, z)); }
+      for (const y of [KNEE, KNEE + WALL * .55, TOP]) {
+        add(box(HW * 2 + .06, .05, .05, FR, 0, y, -HD)); add(box(.05, .05, HD * 2 + .06, FR, -HW, y, 0)); add(box(.05, .05, HD * 2 + .06, FR, HW, y, 0));
+        for (const sx of [-1, 1]) add(box(HW - .45, .05, .05, FR, sx * (HW + .45) / 2, y, HD));
+      }
+      // arched doorway with a little sign
+      for (const sx of [-1, 1]) add(box(.08, 1.55, .08, FR, sx * .45, .78, HD));
+      const arch = mesh(new THREE.TorusGeometry(.45, .04, 6, 16, Math.PI), mat(FR), 0, 1.55, HD); add(arch);
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d');
+      c.fillStyle = '#6b4a3d'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#fbf6ea'; c.font = '700 28px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Butterfly House', 128, 34);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(.9, .22), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); sign.position.set(0, 2.2, HD + .02); add(sign);
+      // glass dome on an octagonal drum, with ribs and a butterfly weathervane
+      add(mesh(new THREE.CylinderGeometry(.95, .95, .22, 8, 1, true), mat(FR, { side: THREE.DoubleSide }), 0, TOP + .11, 0));
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(.95, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hg); bell.position.y = TOP + .22; bell.renderOrder = 2; add(bell);
+      for (let k = 0; k < 6; k++) { const rib = mesh(new THREE.TorusGeometry(.95, .025, 4, 16, Math.PI), mat(FR), 0, TOP + .22, 0); rib.rotation.y = k * Math.PI / 6; add(rib); }
+      add(mesh(new THREE.CylinderGeometry(.015, .015, .5, 5), mat('#5a5f66'), 0, TOP + 1.4, 0));
+      const vane = new THREE.Group(); vane.position.set(0, TOP + 1.58, 0); add(vane); terra.userData.vane = vane;
+      for (const sx of [-1, 1]) { const w = mesh(new THREE.CircleGeometry(.1, 10), mat('#c9a64a', { side: THREE.DoubleSide }), sx * .09, 0, 0); w.scale.set(1, 1.3, 1); vane.add(w); }
+      // potting bench along the back wall for the storage jars
+      const bench = new THREE.Group(); bench.position.set(0, .33, -HD + .32); add(bench); terra.userData.bench = bench;
+      add(box(2.3, .06, .4, '#9c7650', 0, .55, -HD + .32));
+      for (const sx of [-1.05, 1.05]) add(box(.06, .52, .36, '#7a5a3e', sx, .27, -HD + .32));
+      // hanging baskets
+      for (const sx of [-1, 1]) {
+        add(mesh(new THREE.CylinderGeometry(.006, .006, .4, 3), mat('#5a5f66'), sx * .95, TOP - .2, .3));
+        add(mesh(new THREE.SphereGeometry(.14, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#b08a5e'), sx * .95, TOP - .42, .3));
+        add(mesh(new THREE.IcosahedronGeometry(.16, 0), mat('#6fae55'), sx * .95, TOP - .38, .3));
+      }
     }
-    dome.add(mesh(new THREE.SphereGeometry(.07, 12, 10), mat('#c9a64a'), 0, Y + .1 + .86 * 1.12 + .04, 0));
-    dome.add(mesh(new THREE.CylinderGeometry(.03, .05, .08, 10), mat('#c9a64a'), 0, Y + .1 + .86 * 1.12, 0));
     // name plaque on the table
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d');
     c.fillStyle = '#e9d6b0'; c.fillRect(0, 0, 256, 64); c.strokeStyle = '#7a5a3e'; c.lineWidth = 6; c.strokeRect(3, 3, 250, 58);
     c.fillStyle = '#5a3f2c'; c.font = '600 30px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Critter Garden', 128, 34);
     const plaque = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
-    plaque.position.set(0, .71, .465); terra.add(plaque);
+    plaque.position.set(0, .71, .465); tableG.add(plaque);
 
     // ----- inside: layered pebbles, soil and moss, with a tiny garden -----
     terraInside.position.y = Y + .08; terra.add(terraInside);
@@ -2263,7 +2302,7 @@
       terraInside.add(m); motes.push(m);
     }
   })();
-  terra.position.set(3.1, 0, -5.7); terra.rotation.y = -.5;
+  terra.position.set(3.0, 0, -6.1); terra.rotation.y = -.5;
   terra.userData.kind = 'terrarium'; scene.add(terra); clickables.push(terra);
   const jarGlass = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .22, roughness: .05, metalness: .2, depthWrite: false });
   const JAR_BOX = { x: .012, z: .012, y: .09, h: .015, floor: .035 };
@@ -2271,7 +2310,7 @@
     terraCritters.forEach(c => c.parent && c.parent.remove(c)); terraCritters.length = 0;
     Object.keys(CRITTERS).forEach(id => {
       for (let n = 0; n < shown(id); n++) {
-        const c = makeCritter(id); c.scale.setScalar(.85); c.position.set((Math.random() - .5) * .8, TERRA_BOX.y, (Math.random() - .5) * .3);
+        const c = makeCritter(id); c.scale.setScalar(.85 / terraInside.scale.x); c.position.set((Math.random() - .5) * .8, TERRA_BOX.y, (Math.random() - .5) * .3);
         terraInside.add(c); terraCritters.push(c);
       }
     });
@@ -2311,12 +2350,12 @@
         : (inJars.length ? inJars.map(id => tile(id, stored(id), 'show', 'Show', full)).join('') : '<p class="how">Empty. Stored critters wait in jars on the shelf below.</p>')}</div>
       ${terraTab === 'store' && full && inJars.length ? '<p class="how">The terrarium is full. Store a critter to make room.</p>' : ''}`;
     }
-    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${shownTotal()}/${terraCap()} on show \u00b7 ${nStored} stored \u00b7 ${have.length}/${ids.length} species${S.buildings.dome ? '' : S.level >= 4 ? ' \u00b7 dome upgrade at the barn' : ''}</small></div>${fold}<button class="btn primary" data-ins="done">Done</button></header>` + body;
+    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${shownTotal()}/${terraCap()} on show \u00b7 ${nStored} stored \u00b7 ${have.length}/${ids.length} species${S.buildings.dome ? '' : S.level >= 4 ? ' \u00b7 butterfly house upgrade at the barn' : ''}</small></div>${fold}<button class="btn primary" data-ins="done">Done</button></header>` + body;
   }
   function enterTerra() {
     if (inspecting !== null) return;
     inspecting = 'terra'; savedCam = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };
-    ZOOM.min = 2; cam.target.copy(terra.position).setY(1.25); cam.r = 3.6; cam.el = .42;
+    ZOOM.min = 2; if (S.buildings.dome) { cam.target.copy(terra.position).setY(1); cam.r = 6; cam.el = .5; } else { cam.target.copy(terra.position).setY(1.25); cam.r = 3.6; cam.el = .42; }
     cam.az = terra.rotation.y + .15;
     viewLock = { az: cam.az, target: cam.target.clone() };
     document.body.classList.add('inspecting'); hoverPlane.visible = false; tipEl.hidden = true; sfx.tap();
@@ -2387,7 +2426,7 @@
   // ----- buildings -----
   const BUILDINGS = {
     compost: { name: 'Compost bin', level: 3, price: 25, note: 'Turns scraps into compost that restores tired soil.' },
-    dome: { name: 'Terrarium dome', level: 4, price: 60, note: 'Swap the case for a big glass dome with room for 12 critters on show.' },
+    dome: { name: 'Butterfly house', level: 4, price: 60, note: 'A walk-in glasshouse with a domed roof for your critters, with room for 12 on show.' },
     greenhouse: { name: 'Greenhouse', level: 5, price: 80, note: '4 extra beds that grow in every season, safe from frost, pests and wild weather. Sweep it clean every few days.' }
   };
   function build(id) {
@@ -2407,7 +2446,11 @@
       if (S.buildings.greenhouse && !clickables.includes(plotViews[i].g)) clickables.push(plotViews[i].g);
     });
     if (S.buildings.compost && !clickables.includes(compostBin)) clickables.push(compostBin);
-    terra.userData.caseG.visible = !S.buildings.dome; terra.userData.domeG.visible = !!S.buildings.dome;
+    const house = !!S.buildings.dome, tu = terra.userData;
+    tu.caseG.visible = tu.tableG.visible = !house; tu.domeG.visible = house;
+    if (house) { tu.domeG.add(terraInside); terraInside.scale.setScalar(1.9); terraInside.position.set(0, .06, .15); tu.bench.add(jarShelf); jarShelf.position.set(0, 0, .12); }
+    else { terra.add(terraInside); terraInside.scale.setScalar(1); terraInside.position.set(0, .93, 0); tu.tableG.add(jarShelf); jarShelf.position.set(0, 0, 0); }
+    terraCritters.forEach(c => c.scale.setScalar(.85 / terraInside.scale.x));
     const m = pop === 'greenhouse' ? greenhouse : pop === 'compost' ? compostBin : pop === 'dome' ? terra.userData.domeG : null;
     if (m) tween(.8, k => m.scale.setScalar(Math.max(.01, easeOutBack(k))));
     $('#compostTool').hidden = !S.buildings.compost;
@@ -3151,12 +3194,13 @@
       // size the hole to the bed as it appears right now: project its corners and plant tops, take the widest
       let reach = 0;
       for (const [dx, dy, dz] of CUT_PTS) {
-        cutP.set(viewLock.target.x + dx, viewLock.target.y + dy, viewLock.target.z + dz).project(camera);
+        const ps = inspecting === 'terra' && S.buildings.dome ? 1.7 : 1;
+        cutP.set(viewLock.target.x + dx * ps, viewLock.target.y + dy * ps, viewLock.target.z + dz * ps).project(camera);
         if (cutP.z < 1) reach = Math.max(reach, Math.hypot((cutP.x - pv.x) / 2 * cutV.x, (cutP.y - pv.y) / 2 * cutV.y));
       }
       CUT.uRadius.value = Math.min(Math.max(cutV.x, cutV.y) * 1.2, Math.max(Math.min(cutV.x, cutV.y) * .25, reach * 1.25));
       // depth line: anything nearer the camera than a point just in front of the subject may dissolve
-      cutP.copy(camera.position).sub(viewLock.target).normalize().multiplyScalar(inspecting === 'terra' ? .55 : 1.15).add(viewLock.target).project(camera);
+      cutP.copy(camera.position).sub(viewLock.target).normalize().multiplyScalar(inspecting === 'terra' ? (S.buildings.dome ? 1.3 : .55) : 1.15).add(viewLock.target).project(camera);
       CUT.uDepth.value = cutP.z * .5 + .5;
     }
     waterTime += dt * (1 + rainMix * .8);
