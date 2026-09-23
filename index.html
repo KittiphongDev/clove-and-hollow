@@ -936,7 +936,11 @@
       n.add(box(.1, 2.6, .1, '#e7e1d6', x * half, 1.3, z * half));
     const net = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2, 12, 12),
       new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: .35 }));
-    net.rotation.x = -Math.PI / 2; net.position.y = 2.6; n.add(net);
+    const netPiv = new THREE.Group(); netPiv.position.set(0, 2.6, -half); n.add(netPiv);
+    net.rotation.x = -Math.PI / 2; net.position.set(0, 0, half); netPiv.add(net);
+    netPiv.scale.z = .02;                                        // rolled up until a storm comes
+    const roll = mesh(new THREE.CylinderGeometry(.08, .08, half * 2, 10), mat('#f4f1ea'), 0, 2.6, -half); roll.rotation.z = Math.PI / 2; n.add(roll);
+    n.userData.netPiv = netPiv; n.userData.roll = roll;
     n.position.set(FIELD.x, 0, FIELD.z);
     const rod = new THREE.Group();
     rod.add(box(.06, 1.4, .06, '#c9b27a', 0, .7, 0)); rod.add(mesh(new THREE.SphereGeometry(.1, 8, 6), mat('#e8c35a'), 0, 1.45, 0));
@@ -954,6 +958,12 @@
     h.position.set(FIELD.x, 0, FIELD.z); upModels.hedge = h;
     Object.values(upModels).forEach(m => scene.add(m));
   })();
+  // unroll the hail net across the field for a storm, roll it back up afterwards
+  function setNet(open) {
+    const piv = upModels.nets.userData.netPiv, roll = upModels.nets.userData.roll, from = piv.scale.z, to = open ? 1 : .02;
+    noise(.6, .12, 900, .6);
+    tween(1.1, k => { const e = k * k * (3 - 2 * k); piv.scale.z = from + (to - from) * e; const r = open ? 1 - e * .45 : .55 + e * .45; roll.scale.set(r, 1, r); });
+  }
   function showUpgrades(pop) {
     for (const id in upModels) {
       const m = upModels[id], on = !!S.upgrades[id];
@@ -2588,6 +2598,7 @@
       setTimeout(() => finish('The fire has passed', beds.length ? `${beds.length} bed${beds.length > 1 ? 's' : ''} burned. A water tower would stop the next one.` : 'Nothing was planted, so nothing was lost this time.'),
         1200 + beds.length * 450 + 2600);
     } else if (type === 'storm') {
+      if (safe) setNet(true);
       alertCard(ICON.storm, 'Hailstorm!', 'Thunder rolls over the valley.');
       stormOn = true;
       const targets = safe ? [0, 1, 2].map(() => upModels.nets.userData.rod.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .8, 0)))
@@ -2599,6 +2610,7 @@
       }, 300 + k * 100);
       setTimeout(() => {
         stormOn = false;
+        if (safe) setTimeout(() => setNet(false), 1800);
         if (safe) return finish('Storm passed', 'The hail nets caught every stone, and the rod took the lightning.');
         let hit = 0;
         S.plots.forEach((p, i) => { if (!p.locked && !p.gh && p.stage > 0 && !p.dead) { p.stage = Math.max(0, Math.min(p.stage, V[p.v].nights) - 1); hit++; } });
