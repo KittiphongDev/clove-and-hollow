@@ -183,7 +183,7 @@
   .rar.r1 { background: #e6efe0; color: #45623a; } .rar.r2 { background: #dfeef2; color: #2f6272; } .rar.r3 { background: #ebe0f2; color: #6c4581; }
   .rar.r4 { background: #f6e3b0; color: #7a5a14; } .rar.r5 { background: linear-gradient(90deg, #f6dc8a, #fff1b0); color: #6b4a10; }
   .crit-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .keepers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 24vh; overflow-y: auto; }
+  .keepers { display: grid; grid-template-columns: 1fr; gap: 6px; max-height: 24vh; overflow-y: auto; }
   .ttabs { display: flex; gap: 6px; align-items: center; }
   .ttabs [role="tab"] { flex: 1; min-width: 0; border: 2px solid var(--edge); border-radius: 12px; background: var(--paper-2); padding: 5px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ttabs [role="tab"] b { color: var(--garlic); margin-left: 3px; }
@@ -215,6 +215,9 @@
   .soilbar { display: inline-block; width: 44px; height: 6px; border-radius: 9px; background: #e6dcc6; overflow: hidden; }
   .soilbar i { display: block; height: 100%; background: #7a5034; }
   .act.dirt { background: #eadcc5; }
+  .wbar { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 4px; border-radius: 9px; background: rgba(61,48,42,.18); overflow: hidden; }
+  .wbar i { display: block; height: 100%; width: 100%; background: #3f97b5; border-radius: 9px; transition: width .2s; }
+  .wbar.empty { background: #e7a79b; }
   .i { width: 18px; height: 18px; vertical-align: -4px; display: inline-block; }
   .i.lg { width: 34px; height: 34px; vertical-align: middle; }
 
@@ -333,7 +336,7 @@
   <div class="dock">
     <div class="card seeds" id="seeds" role="toolbar" aria-label="Choose which garlic to plant"></div>
     <div class="card tools" role="toolbar" aria-label="Tools">
-    <button class="act tool" data-tool="water" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg>Water</button>
+    <button class="act tool" data-tool="water" aria-pressed="false"><span class="wbar" aria-hidden="true"><i id="wfill"></i></span><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg>Water</button>
     <button class="act tool harvest" data-tool="harvest" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M14 22c0-10 20-10 20 0" fill="none" stroke="#3d302a" stroke-width="2.6"/><circle cx="18" cy="21" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><circle cx="29" cy="20" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><path d="M7 23h34l-4 16a3 3 0 0 1-3 2H14a3 3 0 0 1-3-2z" fill="#c8955c" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 30h26M13 36h22" stroke="#9b6d3e" stroke-width="2"/></svg>Harvest</button>
     <button class="act tool lens" data-tool="inspect" aria-pressed="false"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12" fill="#dff1f4" stroke="#3d302a" stroke-width="3"/><path d="M29 29l12 12" stroke="#3d302a" stroke-width="6" stroke-linecap="round"/><path d="M29 29l12 12" stroke="#b08a61" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="3" ry="4" fill="#86c24f" stroke="#3d302a" stroke-width="1.4"/><path d="M14 15a7 7 0 0 1 6-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Inspect</button>
     <button class="act tool dirt" data-tool="compost" id="compostTool" hidden aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 18h28l-3 22a3 3 0 0 1-3 2.5H16a3 3 0 0 1-3-2.5z" fill="#c9a77a" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 18c2-6 7-8 12-8s10 2 12 8" fill="#4a3526" stroke="#3d302a" stroke-width="2.4"/><circle cx="20" cy="13" r="2" fill="#86b25c"/><circle cx="28" cy="14" r="2" fill="#d98c3a"/></svg>Compost<span class="ct" id="compostCt">0</span></button>
@@ -367,7 +370,8 @@
   // ================= STATE =================
   const SAVE_KEY = 'clove-hollow-v2';
   const GRID = 4, SPACING = 1.9;
-  const PLOTS = GRID * GRID + 4;                        // 16 field beds + 4 greenhouse beds
+  const PLOTS = GRID * GRID + 4;
+  const WATER_MAX = 10;                                    // waterings per full can                        // 16 field beds + 4 greenhouse beds
   const PER_BED = 4;                   // cloves per bed = bulbs per harvest
   const PRICE = { clear: 15, crackYield: 6, packSize: 4 };
   const SEASONS = ['Autumn', 'Winter', 'Spring', 'Summer'];
@@ -417,7 +421,7 @@
     golden:      { name: 'Golden Garlic Beetle', rarity: 5, kind: 'crawl', col: '#e8b84a', col2: '#fff1b0', w: 6,  when: 'Only on ready Elephant garlic', ok: c => c.ready && c.v === 'elephant', perk: 'Every bulb sells for 1 extra coin.' }
   };
   const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary'];
-  const TERRA_CAP = 6;                                   // critters the terrarium can show at once
+  const terraCap = () => S.buildings && S.buildings.dome ? 12 : 6;     // critters the terrarium can show at once
   const shown = id => S.display[id] || 0;
   const stored = id => (S.bugbook[id] || 0) - shown(id);
   const shownTotal = () => Object.keys(CRITTERS).reduce((a, id) => a + shown(id), 0);
@@ -434,7 +438,7 @@
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
       day: 1, coins: 12, cloves, bulbs: Object.fromEntries(VARIETIES.map(v => [v.id, [0, 0, 0, 0]])), harvested: 0,
-      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, bugbook: {}, display: {}, lastStorm: 0,
+      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, stormDay: 0, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: PLOTS }, (_, i) => ({ locked: i < 8 || i >= 16, gh: i >= 16, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null }))
     };
@@ -450,7 +454,7 @@
       S.upgrades = Object.assign({ tower: false, nets: false, hedge: false }, saved.upgrades);
       if (!saved.display) {            // older saves showed one of each species: keep that, up to the terrarium's space
         S.display = {}; let n = 0;
-        Object.keys(CRITTERS).forEach(id => { if (S.bugbook[id] && n < TERRA_CAP) { S.display[id] = 1; n++; } });
+        Object.keys(CRITTERS).forEach(id => { if (S.bugbook[id] && n < terraCap()) { S.display[id] = 1; n++; } });
       }
       S.plots.forEach(p => Object.assign(p, Object.assign({ planted: S.day, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null, gh: false }, p)));
       S.plots.forEach(p => { if (p.gh) { p.pest = null; p.pestN = 0; } });     // the greenhouse is pest-free now
@@ -902,12 +906,21 @@
     scene.add(st);
   }
   // well — a quiet landmark
+  const wellG = new THREE.Group();
   (function well() {
-    const w = new THREE.Group();
+    const w = wellG;
     w.add(mesh(new THREE.CylinderGeometry(.7, .75, .7, 10, 1, true), mat('#b3aca0', { side: THREE.DoubleSide }), 0, .35, 0));
     w.add(mesh(new THREE.CylinderGeometry(.6, .6, .05, 10), mat('#5c8f98'), 0, .45, 0));
     for (const s of [-1, 1]) w.add(box(.1, 1.5, .1, '#8e6843', s * .65, .9, 0));
     const roof = mesh(new THREE.ConeGeometry(1, .6, 4), mat('#6b4a3d'), 0, 1.9, 0); roof.rotation.y = Math.PI / 4; w.add(roof);
+    const axle = mesh(new THREE.CylinderGeometry(.06, .06, 1.3, 8), mat('#7a5a3e'), 0, 1.45, 0); axle.rotation.z = Math.PI / 2; w.add(axle);
+    const handle = new THREE.Group(); handle.position.set(.7, 1.45, 0); w.add(handle);
+    handle.add(box(.04, .3, .04, '#5a5f66', 0, -.15, 0)); handle.add(box(.04, .04, .18, '#c0392b', 0, -.3, .09));
+    const rope = mesh(new THREE.CylinderGeometry(.012, .012, 1, 4), mat('#d9ccb0'), 0, 0, 0); w.add(rope);
+    const bucket = new THREE.Group(); w.add(bucket);
+    bucket.add(mesh(new THREE.CylinderGeometry(.14, .11, .2, 10), mat('#8a6a48'), 0, 0, 0));
+    bucket.add(mesh(new THREE.TorusGeometry(.14, .012, 4, 10, Math.PI), mat('#5a5f66'), 0, .1, 0));
+    w.userData = { kind: 'well', bucket, rope, handle };
     w.position.set(-8.4, 0, -3.8); scene.add(w);
   })();
 
@@ -948,15 +961,39 @@
     t.add(box(.1, 2.6, .1, '#5a4a40', .8, 2.2, 0));
     t.position.set(-8.2, 0, 2.6); upModels.tower = t;
 
-    const n = new THREE.Group(), half = 2 * SPACING + .4;
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]])
-      n.add(box(.1, 2.6, .1, '#e7e1d6', x * half, 1.3, z * half));
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2, 12, 12),
-      new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: .35 }));
-    const netPiv = new THREE.Group(); netPiv.position.set(0, 2.6, -half); n.add(netPiv);
+    const n = new THREE.Group(), half = 2 * SPACING + .4, NH = 2.6;
+    const span = (a, b, r, m) => {                     // a cylinder from point a to point b
+      const d = new THREE.Vector3().subVectors(b, a), c = mesh(new THREE.CylinderGeometry(r, r, d.length(), 5), m);
+      c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); n.add(c); return c;
+    };
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z), steel = mat('#5a5f66'), rope = mat('#d9ccb0');
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      n.add(mesh(new THREE.CylinderGeometry(.055, .08, NH, 8), mat('#8a6a48'), x * half, NH / 2, z * half));      // timber pole
+      n.add(mesh(new THREE.CylinderGeometry(.12, .14, .16, 8), mat('#9a948a'), x * half, .08, z * half));          // stone footing
+      n.add(mesh(new THREE.CylinderGeometry(.07, .07, .08, 8), steel, x * half, NH - .12, z * half));               // steel collar
+      n.add(mesh(new THREE.SphereGeometry(.075, 8, 6), mat('#c9b27a'), x * half, NH + .05, z * half));             // brass cap
+      if (x && z) span(V3(x * half, NH - .15, z * half), V3(x * (half + .9), .02, z * (half + .9)), .012, rope);      // guy lines to stakes
+      if (x && z) n.add(mesh(new THREE.ConeGeometry(.05, .18, 4), mat('#6b4f36'), x * (half + .9), .06, z * (half + .9)));
+    }
+    for (const [x1, z1, x2, z2] of [[-1, -1, 1, -1], [-1, 1, 1, 1], [-1, -1, -1, 1], [1, -1, 1, 1]])
+      span(V3(x1 * half, NH, z1 * half), V3(x2 * half, NH, z2 * half), .014, steel);                                // taut top cables
+    n.add(box(half * 2 + .2, .12, .14, '#7a5a3e', 0, NH - .02, -half - .02));                                   // back beam the net rolls onto
+    const crank = new THREE.Group(); crank.position.set(half + .12, NH - .05, -half);
+    crank.add(mesh(new THREE.TorusGeometry(.12, .015, 5, 14), steel)); crank.add(mesh(new THREE.CylinderGeometry(.015, .015, .14, 5), mat('#c0392b'), .12, 0, .07));
+    crank.rotation.y = Math.PI / 2; n.add(crank); n.userData.crank = crank;
+    // netting: a soft diamond mesh that sags a little between the cables
+    const nc = document.createElement('canvas'); nc.width = nc.height = 64; const x = nc.getContext('2d');
+    x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 32); x.lineTo(32, 0); x.lineTo(64, 32); x.lineTo(32, 64); x.closePath(); x.stroke();
+    const netTex = new THREE.CanvasTexture(nc); netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(9, 9);
+    const netGeo = new THREE.PlaneGeometry(half * 2, half * 2, 16, 16), np = netGeo.attributes.position;
+    for (let k = 0; k < np.count; k++) { const u = np.getX(k) / half, v = np.getY(k) / half; np.setZ(k, -.3 * (1 - u * u) * (1 - v * v)); }
+    netGeo.computeVertexNormals();
+    const net = new THREE.Mesh(netGeo, new THREE.MeshBasicMaterial({ map: netTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, alphaTest: .05 }));
+    const netPiv = new THREE.Group(); netPiv.position.set(0, NH, -half); n.add(netPiv);
     net.rotation.x = -Math.PI / 2; net.position.set(0, 0, half); netPiv.add(net);
     netPiv.scale.z = .02;                                        // rolled up until a storm comes
-    const roll = mesh(new THREE.CylinderGeometry(.08, .08, half * 2, 10), mat('#f4f1ea'), 0, 2.6, -half); roll.rotation.z = Math.PI / 2; n.add(roll);
+    const roll = mesh(new THREE.CylinderGeometry(.09, .09, half * 2, 12), mat('#f1ece0'), 0, NH + .08, -half); roll.rotation.z = Math.PI / 2; n.add(roll);
+    for (const u of [-.8, -.3, .3, .8]) { const band = mesh(new THREE.CylinderGeometry(.1, .1, .05, 12), mat('#b5534a'), 0, 0, 0); band.position.y = u * half; roll.add(band); }
     n.userData.netPiv = netPiv; n.userData.roll = roll;
     n.position.set(FIELD.x, 0, FIELD.z);
     const rod = new THREE.Group();
@@ -979,7 +1016,8 @@
   function setNet(open) {
     const piv = upModels.nets.userData.netPiv, roll = upModels.nets.userData.roll, from = piv.scale.z, to = open ? 1 : .02;
     noise(.6, .12, 900, .6);
-    tween(1.1, k => { const e = k * k * (3 - 2 * k); piv.scale.z = from + (to - from) * e; const r = open ? 1 - e * .45 : .55 + e * .45; roll.scale.set(r, 1, r); });
+    const crank = upModels.nets.userData.crank, c0 = crank.rotation.x;
+    tween(1.1, k => { const e = k * k * (3 - 2 * k); piv.scale.z = from + (to - from) * e; const r = open ? 1 - e * .45 : .55 + e * .45; roll.scale.set(r, 1, r); crank.rotation.x = c0 + (open ? 1 : -1) * e * 12; });
   }
   function showUpgrades(pop) {
     for (const id in upModels) {
@@ -1164,7 +1202,7 @@
     if (!S.tool) return 'Pick a garlic to plant, or choose Water, Harvest or Inspect.';
     if (S.tool === 'plant') return S.cloves[S.seed] >= PER_BED ? `Tap an empty bed to plant ${V[S.seed].name} (${PER_BED} cloves).` : `Out of ${V[S.seed].name} cloves. Buy more at the market stall.`;
     if (S.tool === 'compost') return `Tap a bed to spread compost and enrich its soil (${S.compost} left).`;
-    if (S.tool === 'water') return 'Tap beds with pale, dry soil to water them.';
+    if (S.tool === 'water') return S.water < 1 ? 'Your watering can is empty. Press and hold the well to refill it.' : `Tap beds with pale, dry soil to water them. Can: ${S.water}/${WATER_MAX}.`;
     if (S.tool === 'harvest') return 'Ready garlic has yellowing, drooping leaves and a bulb peeking out. Tap to pull it up.';
     return 'Tap a bed for a close look. Bugs hide until you check.';
   }
@@ -1185,6 +1223,7 @@
     $('#coins').textContent = S.coins; $('#cloves').textContent = sum(S.cloves); $('#bulbs').textContent = bulbTotal();
     $('#lv').textContent = 'Lv ' + S.level; $('#xpfill').style.width = Math.min(100, S.xp / xpNeed(S.level) * 100) + '%';
     $('#xptxt').textContent = `${S.xp}/${xpNeed(S.level)} XP`; $('#compostCt').textContent = S.compost;
+    $('#wfill').style.width = (S.water / WATER_MAX * 100) + '%'; $('#wfill').parentNode.classList.toggle('empty', S.water < 1);
     $('#hint').textContent = nextStep();
     renderSeeds();
     document.querySelectorAll('.act.tool').forEach(b => b.setAttribute('aria-pressed', S.tool === b.dataset.tool));
@@ -1262,6 +1301,7 @@
       <div class="acts"><button class="btn primary" data-act="clear" data-arg="${i}" ${S.coins < PRICE.clear ? 'disabled' : ''}>Clear bed</button></div></div>`;
   let resetArmed = false;
   const helpHTML = () => `<div class="help"><h2>How to farm</h2><ul>
+    <li><b>Watering can:</b> each bed you water uses one splash (the blue bar on the Water button). Press and hold the well to refill it.</li>
     <li><b>Pick a tool</b> at the bottom, then <b>tap a bed</b>: a garlic card plants it, the can waters, the basket harvests, the magnifying glass inspects.</li>
     <li>There are no labels on the beds. <b>Read the plants:</b> dark soil is watered, bigger plants have grown, yellow drooping leaves with a bulb showing mean it’s ready.</li>
     <li>Garlic grows a full step each watered night, and a little (0.4) on dry nights. Rain waters everything.</li>
@@ -1421,7 +1461,8 @@
       if (p.stage < 0) return hint('Nothing is planted here.');
       if (p.dead) return hint('These plants have withered. Water won’t bring them back.');
       if (p.watered) return hint(S.rain && !p.gh ? 'The rain already watered this bed.' : 'Already watered today.');
-      p.watered = true; sfx.water(); splash(i); refreshPlot(i);
+      if (S.water < 1) return hint('Your watering can is empty. Press and hold the well to refill it.');
+      S.water--; p.watered = true; sfx.water(); splash(i); refreshPlot(i);
     } else if (S.tool === 'compost') {
       if (S.compost < 1) return hint('No compost yet. Scraps in the bin rot into compost overnight.');
       if ((p.soil ?? 80) >= 98) return hint('This soil is already rich.');
@@ -1754,12 +1795,12 @@
     if (act === 'store' || act === 'show') {
       const id = b.dataset.id; if (!CRITTERS[id]) return;
       if (act === 'store' && shown(id) > 0) { S.display[id] = shown(id) - 1; toast(`The ${CRITTERS[id].name} is resting in a storage jar.`); }
-      else if (act === 'show' && stored(id) > 0 && shownTotal() < TERRA_CAP) { S.display[id] = shown(id) + 1; toast(`The ${CRITTERS[id].name} is back in the terrarium.`); }
+      else if (act === 'show' && stored(id) > 0 && shownTotal() < terraCap()) { S.display[id] = shown(id) + 1; toast(`The ${CRITTERS[id].name} is back in the terrarium.`); }
       else return;
       sfx.pop(); save(); buildTerrarium(); return renderTerra();
     }
     const p = S.plots[inspecting];
-    if (act === 'water' && !p.watered) { p.watered = true; sfx.water(); splash(inspecting); refreshPlot(inspecting); save(); renderInspect(); }
+    if (act === 'water' && !p.watered) { if (S.water < 1) return hint('Your watering can is empty. Press and hold the well to refill it.'); S.water--; p.watered = true; sfx.water(); splash(inspecting); refreshPlot(inspecting); save(); renderInspect(); }
   });
   function enterInspect(i) {
     if (inspecting !== null) return;
@@ -2097,7 +2138,7 @@
     burst(wp, '#fff2a8', 14, { up: 1.4, size: .035, life: .9 });
     const first = !S.bugbook[d.id];
     S.bugbook[d.id] = (S.bugbook[d.id] || 0) + 1; gainXP(10 + C.rarity * 5);
-    const toTerra = shownTotal() < TERRA_CAP;
+    const toTerra = shownTotal() < terraCap();
     if (toTerra) S.display[d.id] = shown(d.id) + 1;
     save(); buildTerrarium();
     const home = toTerra ? 'It\u2019s living in the terrarium now.' : 'The terrarium is full, so it\u2019s resting in a storage jar.';
@@ -2121,11 +2162,12 @@
     terra.add(box(1.5, .04, .8, wood, 0, .2, 0));                 // lower shelf with a watering can and pots
     terra.add(mesh(new THREE.CylinderGeometry(.09, .09, .14, 10), mat('#8fbfc6'), .6, .29, -.15));
     terra.add(jarShelf);
-    // the case
+    // the case (swapped for a dome once upgraded)
+    const caseG = new THREE.Group(); terra.add(caseG); terra.userData.caseG = caseG;
     const W = 1.36, H = .78, D = .7, Y = .85;
-    terra.add(box(W + .1, .08, D + .1, woodDk, 0, Y + .04, 0));
+    caseG.add(box(W + .1, .08, D + .1, woodDk, 0, Y + .04, 0));
     const glassMat = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .13, roughness: .05, metalness: .3, depthWrite: false, side: THREE.DoubleSide });
-    const pane = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); m.position.set(x, y, z); m.rotation.y = ry; terra.add(m); return m; };
+    const pane = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); m.position.set(x, y, z); m.rotation.y = ry; caseG.add(m); return m; };
     const front = pane(W, H, 0, Y + .08 + H / 2, D / 2, 0); pane(W, H, 0, Y + .08 + H / 2, -D / 2, 0);
     pane(D, H, W / 2, Y + .08 + H / 2, 0, Math.PI / 2); pane(D, H, -W / 2, Y + .08 + H / 2, 0, Math.PI / 2);
     // glints on the glass
@@ -2134,19 +2176,33 @@
     // gabled glass roof
     const top = Y + .08 + H;
     for (const s of [-1, 1]) {
-      const r = new THREE.Mesh(new THREE.PlaneGeometry(W, D * .6), glassMat); r.position.set(0, top + .1, s * D * .24); r.rotation.x = -Math.PI / 2 + s * -.55; terra.add(r);
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(W, D * .6), glassMat); r.position.set(0, top + .1, s * D * .24); r.rotation.x = -Math.PI / 2 + s * .55; r.renderOrder = 2; caseG.add(r);
     }
     const gable = new THREE.Shape(); gable.moveTo(-D / 2, 0); gable.lineTo(D / 2, 0); gable.lineTo(0, .2); gable.closePath();
-    for (const s of [-1, 1]) { const g = new THREE.Mesh(new THREE.ShapeGeometry(gable), glassMat); g.rotation.y = Math.PI / 2; g.position.set(s * W / 2, top, 0); terra.add(g); }
+    for (const s of [-1, 1]) { const g = new THREE.Mesh(new THREE.ShapeGeometry(gable), glassMat); g.rotation.y = Math.PI / 2; g.position.set(s * W / 2, top, 0); caseG.add(g); }
     // wooden frame
-    const post = (x, z) => terra.add(box(.045, H, .045, wood, x, Y + .08 + H / 2, z));
+    const post = (x, z) => caseG.add(box(.045, H, .045, wood, x, Y + .08 + H / 2, z));
     for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) post(x, z);
     post(0, D / 2); post(0, -D / 2);
-    for (const z of [-D / 2, D / 2]) terra.add(box(W + .045, .045, .045, wood, 0, top, z));
-    for (const x of [-W / 2, W / 2]) terra.add(box(.045, .045, D + .045, wood, x, top, 0));
-    terra.add(box(W + .12, .05, .05, wood, 0, top + .2, 0));
-    for (const x of [-W / 2, W / 2]) for (const s of [-1, 1]) { const b = box(.04, .04, D * .62, wood, x, top + .1, s * D * .25); b.rotation.x = s * .55; terra.add(b); }
-    terra.add(mesh(new THREE.SphereGeometry(.045, 10, 8), mat('#e8b84a'), 0, top + .26, 0));
+    for (const z of [-D / 2, D / 2]) caseG.add(box(W + .045, .045, .045, wood, 0, top, z));
+    for (const x of [-W / 2, W / 2]) caseG.add(box(.045, .045, D + .045, wood, x, top, 0));
+    caseG.add(box(W + .12, .05, .05, wood, 0, top + .2, 0));
+    for (const x of [-W / 2, W / 2]) for (const s of [-1, 1]) { const b = box(.04, .04, D * .62, wood, x, top + .1, s * D * .25); b.rotation.x = s * .55; caseG.add(b); }
+    caseG.add(mesh(new THREE.SphereGeometry(.045, 10, 8), mat('#e8b84a'), 0, top + .26, 0));
+    // the dome upgrade: a big glass bell on a round wooden base with brass trim
+    const domeG = new THREE.Group(); domeG.visible = false; terra.add(domeG); terra.userData.domeG = domeG;
+    const dome = new THREE.Group(); dome.scale.set(1, 1, .62); domeG.add(dome);
+    dome.add(mesh(new THREE.CylinderGeometry(.9, .95, .1, 36), mat('#7a5a3e'), 0, Y + .05, 0));
+    const trim = mesh(new THREE.TorusGeometry(.86, .025, 6, 40), mat('#c9a64a'), 0, Y + .11, 0); trim.rotation.x = Math.PI / 2; dome.add(trim);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(.86, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .14, roughness: .03, metalness: .35, depthWrite: false, side: THREE.DoubleSide }));
+    bell.position.y = Y + .1; bell.scale.y = 1.12; bell.renderOrder = 2; dome.add(bell);
+    for (const [a, w] of [[-.5, .05], [-.35, .02]]) {
+      const gl = new THREE.Mesh(new THREE.TorusGeometry(.8, w * .5, 4, 20, .9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .45, depthWrite: false }));
+      gl.position.set(0, Y + .1, 0); gl.rotation.set(0, a, Math.PI / 2 + .5); dome.add(gl);
+    }
+    dome.add(mesh(new THREE.SphereGeometry(.07, 12, 10), mat('#c9a64a'), 0, Y + .1 + .86 * 1.12 + .04, 0));
+    dome.add(mesh(new THREE.CylinderGeometry(.03, .05, .08, 10), mat('#c9a64a'), 0, Y + .1 + .86 * 1.12, 0));
     // name plaque on the table
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d');
     c.fillStyle = '#e9d6b0'; c.fillRect(0, 0, 256, 64); c.strokeStyle = '#7a5a3e'; c.lineWidth = 6; c.strokeRect(3, 3, 250, 58);
@@ -2208,7 +2264,7 @@
     }
   })();
   terra.position.set(3.1, 0, -5.7); terra.rotation.y = -.5;
-  terra.userData = { kind: 'terrarium' }; scene.add(terra); clickables.push(terra);
+  terra.userData.kind = 'terrarium'; scene.add(terra); clickables.push(terra);
   const jarGlass = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .22, roughness: .05, metalness: .2, depthWrite: false });
   const JAR_BOX = { x: .012, z: .012, y: .09, h: .015, floor: .035 };
   function buildTerrarium() {
@@ -2239,14 +2295,14 @@
   function renderTerra() {
     const el = $('#inspect'); el.hidden = false;
     const ids = Object.keys(CRITTERS), have = ids.filter(id => S.bugbook[id]);
-    const onShow = ids.filter(id => shown(id) > 0), inJars = ids.filter(id => stored(id) > 0), full = shownTotal() >= TERRA_CAP;
+    const onShow = ids.filter(id => shown(id) > 0), inJars = ids.filter(id => stored(id) > 0), full = shownTotal() >= terraCap();
     const nStored = inJars.reduce((a, id) => a + stored(id), 0);
     const fold = `<button class="btn icon mini fold" data-ins="tmin" aria-label="${terraMin ? 'Show the critter list' : 'Hide the critter list'}" aria-expanded="${!terraMin}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${terraMin ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>`;
     let body = '';
     if (!terraMin) {
       body = !have.length ? `<p class="how">Empty for now. Inspect beds, and when a rare critter shows up, switch to the net.</p>` : `
       <div class="ttabs" role="tablist">
-        <button role="tab" data-ins="ttab" data-id="show" aria-selected="${terraTab === 'show'}">In the terrarium <b>${shownTotal()}/${TERRA_CAP}</b></button>
+        <button role="tab" data-ins="ttab" data-id="show" aria-selected="${terraTab === 'show'}">In the terrarium <b>${shownTotal()}/${terraCap()}</b></button>
         <button role="tab" data-ins="ttab" data-id="store" aria-selected="${terraTab === 'store'}">Storage jars <b>${nStored}</b></button>
         <button class="btn icon mini" data-ins="book" aria-label="See all critters in the handbook" title="Handbook">${ICON.book()}</button>
       </div>
@@ -2255,7 +2311,7 @@
         : (inJars.length ? inJars.map(id => tile(id, stored(id), 'show', 'Show', full)).join('') : '<p class="how">Empty. Stored critters wait in jars on the shelf below.</p>')}</div>
       ${terraTab === 'store' && full && inJars.length ? '<p class="how">The terrarium is full. Store a critter to make room.</p>' : ''}`;
     }
-    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${shownTotal()}/${TERRA_CAP} on show \u00b7 ${nStored} stored \u00b7 ${have.length}/${ids.length} species</small></div>${fold}<button class="btn primary" data-ins="done">Done</button></header>` + body;
+    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${shownTotal()}/${terraCap()} on show \u00b7 ${nStored} stored \u00b7 ${have.length}/${ids.length} species${S.buildings.dome ? '' : S.level >= 4 ? ' \u00b7 dome upgrade at the barn' : ''}</small></div>${fold}<button class="btn primary" data-ins="done">Done</button></header>` + body;
   }
   function enterTerra() {
     if (inspecting !== null) return;
@@ -2331,6 +2387,7 @@
   // ----- buildings -----
   const BUILDINGS = {
     compost: { name: 'Compost bin', level: 3, price: 25, note: 'Turns scraps into compost that restores tired soil.' },
+    dome: { name: 'Terrarium dome', level: 4, price: 60, note: 'Swap the case for a big glass dome with room for 12 critters on show.' },
     greenhouse: { name: 'Greenhouse', level: 5, price: 80, note: '4 extra beds that grow in every season, safe from frost, pests and wild weather. Sweep it clean every few days.' }
   };
   function build(id) {
@@ -2350,7 +2407,8 @@
       if (S.buildings.greenhouse && !clickables.includes(plotViews[i].g)) clickables.push(plotViews[i].g);
     });
     if (S.buildings.compost && !clickables.includes(compostBin)) clickables.push(compostBin);
-    const m = pop === 'greenhouse' ? greenhouse : pop === 'compost' ? compostBin : null;
+    terra.userData.caseG.visible = !S.buildings.dome; terra.userData.domeG.visible = !!S.buildings.dome;
+    const m = pop === 'greenhouse' ? greenhouse : pop === 'compost' ? compostBin : pop === 'dome' ? terra.userData.domeG : null;
     if (m) tween(.8, k => m.scale.setScalar(Math.max(.01, easeOutBack(k))));
     $('#compostTool').hidden = !S.buildings.compost;
   }
@@ -2367,8 +2425,10 @@
         `#include <clipping_planes_fragment>
         if (uCut > .001 && gl_FragCoord.z < uDepth) {          // only things in front of what you're looking at
           float vis = mix(1., smoothstep(uRadius * .6, uRadius, distance(gl_FragCoord.xy, uCenter)), uCut);
-          float n = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
-          if (n > vis) discard;
+          // halftone: a 45-degree grid of dots that shrink to nothing toward the middle of the circle
+          vec2 hp = mat2(.7071, -.7071, .7071, .7071) * gl_FragCoord.xy;
+          vec2 cellp = mod(hp, 9.) - 4.5;
+          if (length(cellp) > vis * 6.6) discard;
         }`);
     };
     m.needsUpdate = true; return m;
@@ -2482,16 +2542,41 @@
     }
   })();
   board.position.set(.4, 0, 7.4); board.rotation.y = .5;
-  board.userData = { kind: 'orders' }; scene.add(board); clickables.push(board);
+  board.userData = { kind: 'orders' }; scene.add(board); clickables.push(board); clickables.push(wellG);
   function updateBoard() { boardNotes.forEach((n, k) => { n.visible = k < S.orders.length; }); }
   const cutV = new THREE.Vector2();
   const cutP = new THREE.Vector3(), CUT_PTS = [];
   for (const x of [-1, 1]) for (const z of [-1, 1]) { CUT_PTS.push([x * .95, -.3, z * .95]); CUT_PTS.push([x * .7, 1.2, z * .7]); }   // bed corners and plant tops
   upModels.nets.traverse(o => { if (o.material) o.material = seeThrough(o.material.clone()); });
   const buildingsHTML = () => `<h3 class="sub">Buildings</h3>` + Object.entries(BUILDINGS).map(([id, b]) => `
-      <div class="row">${ICON[id === 'greenhouse' ? 'gh' : 'compost']('i lg')}<div class="what"><b>${b.name}</b><small>${b.note}</small></div>
+      <div class="row">${ICON[id === 'greenhouse' ? 'gh' : id === 'dome' ? 'jar' : 'compost']('i lg')}<div class="what"><b>${b.name}</b><small>${b.note}</small></div>
         <div class="acts">${S.buildings[id] ? '<span class="done">Built</span>' : S.level < b.level ? `<span class="lockt">${ICON.lock()} Level ${b.level}</span>` : `<button class="btn primary" data-act="build" data-arg="${id}" ${S.coins < b.price ? 'disabled' : ''}>${ICON.coin()} ${b.price}</button>`}</div></div>`).join('');
   const GROW_NOTE = `<p class="note"><b>Growing well.</b> Plant in <b>autumn</b> for the best bulbs. Winter frost stops outdoor growth, and in summer a dry bed doesn\u2019t grow at all. Quality stars (1\u20133) come from watering on time, healthy plants, rich soil and harvesting soon after it ripens: yellow drooping leaves mean ready, and a bulb that splits open means you waited too long.</p>`;
+
+  // ================= WELL =================
+  // Press and hold the well to wind the bucket up and refill the watering can.
+  let refill = null;
+  function setBucket(depth) {                   // depth 0 = at the top, 1 = down in the water
+    const u = wellG.userData, y = 1.35 - depth * .95;
+    u.bucket.position.set(0, y, 0); u.rope.scale.y = Math.max(.05, 1.4 - y); u.rope.position.y = (1.4 + y) / 2;
+  }
+  setBucket(0);
+  function updateRefill(dt) {
+    if (!refill) return;
+    refill.t += dt; refill.cycle = (refill.cycle + dt * 1.6) % 1;
+    const c = refill.cycle; setBucket(c < .5 ? c * 2 : 2 - c * 2);          // bucket goes down and comes back up
+    wellG.userData.handle.rotation.x += dt * 9;
+    if (refill.last > .5 && c <= .5) { sfx.water(); burst(wellG.position.clone().add(new THREE.Vector3(0, .5, 0)), '#7fc3d6', 6, { up: 1.2, spread: .6, size: .04, life: .5 }); }
+    refill.last = c;
+    refill.acc += dt;
+    while (refill.acc > .22 && S.water < WATER_MAX) { refill.acc -= .22; S.water++; updateHUD(); }
+    if (S.water >= WATER_MAX) { stopRefill(); toast('Watering can full!'); sfx.coin(); save(); }
+  }
+  function startRefill() {
+    if (S.water >= WATER_MAX) { toast('Your watering can is already full.'); return false; }
+    refill = { t: 0, acc: 0, cycle: 0, last: 0 }; return true;
+  }
+  function stopRefill() { if (!refill) return; refill = null; setBucket(0); save(); updateHUD(); }
 
   // ================= ADMIN TOOLS =================
   // Testing shortcuts. Everything here saves like normal play.
@@ -2509,7 +2594,7 @@
     <div class="adm">${admBtn('nextday', 'Next day (sleep)', true)}${SEASONS.map(n => admBtn('season:' + n, n)).join('')}${admBtn('rain', S.rain ? 'Stop rain' : 'Make it rain')}</div>
     <div class="adm">${admBtn('evt:fire', 'Wildfire now')}${admBtn('evt:storm', 'Hailstorm now')}${admBtn('evt:tornado', 'Tornado now')}${admBtn('forecast', 'Random forecast')}</div>
     <h3 class="sub">Beds</h3>
-    <div class="adm">${admBtn('grow', '+1 night of growth')}${admBtn('ready', 'Ripen everything')}${admBtn('overripe', 'Make ripe beds split')}${admBtn('water', 'Water all')}${admBtn('beds', 'Unlock all beds')}${admBtn('richsoil', 'Rich soil everywhere')}${admBtn('tiredsoil', 'Tire all soil')}${admBtn('clearbeds', 'Clear all beds')}${admBtn('ghdirt', 'Make greenhouse grimy')}</div>
+    <div class="adm">${admBtn('grow', '+1 night of growth')}${admBtn('ready', 'Ripen everything')}${admBtn('overripe', 'Make ripe beds split')}${admBtn('water', 'Water all')}${admBtn('refill', 'Fill watering can')}${admBtn('beds', 'Unlock all beds')}${admBtn('richsoil', 'Rich soil everywhere')}${admBtn('tiredsoil', 'Tire all soil')}${admBtn('clearbeds', 'Clear all beds')}${admBtn('ghdirt', 'Make greenhouse grimy')}</div>
     <h3 class="sub">Pests</h3>
     ${Object.entries(PESTS).filter(([, P]) => !P.indoor).map(([id, P]) => `<div class="admrow"><span>${ICON[id]()} ${P.name}</span>${admBtn('pest:' + id, 'One bed')}${admBtn('pestall:' + id, 'All beds')}</div>`).join('')}
     <div class="adm">${admBtn('sicker', 'Worsen sickness')}${admBtn('nopests', 'Remove all pests')}</div>
@@ -2522,7 +2607,7 @@
   function refreshAll() { S.plots.forEach((_, i) => refreshPlot(i)); }
   function giveCritter(id) {
     S.bugbook[id] = (S.bugbook[id] || 0) + 1;
-    if (shownTotal() < TERRA_CAP) S.display[id] = shown(id) + 1;
+    if (shownTotal() < terraCap()) S.display[id] = shown(id) + 1;
   }
   function adminPest(type, all) {
     const beds = outdoorBeds();
@@ -2578,6 +2663,7 @@
       case 'ready': planted().forEach(p => { p.stage = V[p.v].nights; p.ripeN = 0; }); refreshAll(); break;
       case 'overripe': planted().forEach(p => { if (isReady(p)) p.ripeN = 3; }); refreshAll(); break;
       case 'water': planted().forEach(p => { p.watered = true; }); refreshAll(); break;
+      case 'refill': S.water = WATER_MAX; break;
       case 'beds': S.plots.forEach(p => { if (!p.gh || S.buildings.greenhouse) p.locked = false; }); refreshAll(); break;
       case 'richsoil': S.plots.forEach(p => { p.soil = 100; }); refreshAll(); break;
       case 'tiredsoil': S.plots.forEach(p => { p.soil = 15; }); refreshAll(); break;
@@ -2603,6 +2689,7 @@
   let evt = null;
   function sleep() {
     if (sleeping) return; exitInspect(); sleeping = true; closePanel(); sfx.lullaby();
+    if (upModels.nets.userData.netPiv.scale.z > .5) setTimeout(() => setNet(false), 900);   // roll the net back up overnight
     const prevSeason = seasonInfo().season;
     $('#nightTitle').textContent = 'Goodnight';
     $('#nightText').textContent = 'The farm rests under the stars.';
@@ -2765,7 +2852,7 @@
     } else if (type === 'storm') {
       if (safe) setNet(true);
       alertCard(ICON.storm, 'Hailstorm!', 'Thunder rolls over the valley.');
-      stormOn = true;
+      S.stormDay = S.day; save();                          // hail keeps falling until tonight
       const targets = safe ? [0, 1, 2].map(() => upModels.nets.userData.rod.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .8, 0)))
         : [0, 1, 2].map(() => new THREE.Vector3((Math.random() - .5) * 18, 0, (Math.random() - .5) * 18));
       targets.forEach((t, k) => setTimeout(() => strike(t), 500 + k * 900));
@@ -2774,8 +2861,6 @@
         burst(at, '#ffffff', 6, { up: -3, spread: .6, grav: 14, size: .06, life: safe ? .12 : .8 });
       }, 300 + k * 100);
       setTimeout(() => {
-        stormOn = false;
-        if (safe) setTimeout(() => setNet(false), 1800);
         if (safe) return finish('Storm passed', 'The hail nets caught every stone, and the rod took the lightning.');
         let hit = 0;
         S.plots.forEach((p, i) => { if (!p.locked && !p.gh && p.stage > 0 && !p.dead) { p.stage = Math.max(0, Math.min(p.stage, V[p.v].nights) - 1); hit++; } });
@@ -2830,6 +2915,7 @@
     if (t.kind === 'market') return 'Market stall: sell and buy';
     if (t.kind === 'cat') return 'Pickle the cat';
     if (t.kind === 'terrarium') return 'Terrarium: your critter collection';
+    if (t.kind === 'well') return `Well \u00b7 press and hold to refill the can (${S.water}/${WATER_MAX})`;
     if (t.kind === 'orders') return `Order board \u00b7 ${S.orders.length} request${S.orders.length === 1 ? '' : 's'}`;
     if (t.kind === 'clean') return `Cleaning tools \u00b7 the greenhouse is ${ghWord().toLowerCase()}`;
     if (t.kind === 'compost') return `Compost bin \u00b7 ${S.compost} compost, ${S.scraps} scraps`;
@@ -2853,6 +2939,7 @@
     else if (t.kind === 'cat') onCat();
     else if (t.kind === 'terrarium') enterTerra();
     else if (t.kind === 'orders') { sfx.tap(); openPanel(ordersHTML); }
+    else if (t.kind === 'well') toast(`Press and hold the well to refill your watering can (${S.water}/${WATER_MAX}).`);
     else if (t.kind === 'compost') { sfx.tap(); openPanel(compostHTML); }
     else if (t.kind === 'clean') cleanGreenhouse();
   }
@@ -2880,6 +2967,10 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, rotate: e.button === 2 || e.button === 1 || e.shiftKey };
+    if (pointers.size === 1 && inspecting === null && e.button === 0) {       // press and hold the well to refill
+      const t = pick(e.clientX, e.clientY);
+      if (t && t.kind === 'well') { drag.well = true; drag.wellT = setTimeout(() => { if (drag && drag.well && !drag.moved) drag.refilling = startRefill(); }, 180); }
+    }
     // in a close-up, dragging turns the view, unless the drag starts on aphids (swipe them away)
     if (drag && pointers.size === 1 && inspecting !== null) {
       const b = inspecting !== 'terra' && insMode === 'swat' && bugAt(e.clientX, e.clientY);
@@ -2898,7 +2989,7 @@
       two = n; return;
     }
     if (drag) {
-      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) { drag.moved = true; canvas.style.cursor = 'grabbing'; tipEl.hidden = true; }
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7 && !drag.refilling) { drag.moved = true; canvas.style.cursor = 'grabbing'; tipEl.hidden = true; }
       if (drag.moved && pointers.size === 1) {
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         if (drag.rotate || e.shiftKey) turn(dx, dy); else if (inspecting !== null) swipeAt(e.clientX, e.clientY); else pan(dx, dy);
@@ -2908,6 +2999,7 @@
   });
   function endPointer(e, cancelled) {
     pointers.delete(e.pointerId);
+    if (drag && drag.well) { clearTimeout(drag.wellT); if (drag.refilling) { stopRefill(); drag = null; return; } }
     if (pointers.size < 2) two = null;
     if (drag && !drag.moved && !cancelled && pointers.size === 0 && e.button !== 2) {
       if (inspecting !== null) tapBug(e.clientX, e.clientY);
@@ -2979,6 +3071,7 @@
   showUpgrades();
   buildTerrarium();
   showBuildings();
+  if (S.stormDay === S.day && S.upgrades.nets) upModels.nets.userData.netPiv.scale.z = 1;   // still mid-storm after a reload
   if (!S.orders.length) refreshOrders(false); else updateBoard();
   updateHUD();
   if (document.fonts) document.fonts.ready.then(() => { signMesh.material.map = labelTexture('GARLIC', 'fresh from the field'); signMesh.material.needsUpdate = true; });
@@ -3029,12 +3122,22 @@
       p.material.opacity = Math.max(0, u.life / u.max);
       if (u.life <= 0) { scene.remove(p); parts.splice(k, 1); }
     }
-    updateBugs(dt, t); updateCritters(dt, t); keyCamera(dt); placeCamera(dt);
+    updateBugs(dt, t); updateCritters(dt, t); updateRefill(dt); keyCamera(dt); placeCamera(dt);
     const sheet = inspecting !== null ? $('#inspect') : null;
     const lift = sheet && !sheet.hidden ? Math.min(sheet.offsetHeight * .55, innerHeight * .3) : 0;
     viewLift += (lift - viewLift) * Math.min(1, dt * 8);
     if (viewLift > .5) camera.setViewOffset(innerWidth, innerHeight, 0, viewLift, innerWidth, innerHeight);
     else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    // an all-day hailstorm: steady hail over the field and thunder now and then
+    stormOn = S.stormDay === S.day;
+    if (stormOn && !sleeping) {
+      if (Math.random() < dt * 7) {
+        const at = new THREE.Vector3(FIELD.x + (Math.random() - .5) * 8, S.upgrades.nets ? 2.8 : 6, FIELD.z + (Math.random() - .5) * 8);
+        burst(at, '#ffffff', 5, { up: -3, spread: .6, grav: 14, size: .05, life: S.upgrades.nets ? .12 : .8 });
+      }
+      if (Math.random() < dt / 9) strike(S.upgrades.nets ? upModels.nets.userData.rod.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .8, 0))
+        : new THREE.Vector3((Math.random() - .5) * 18, 0, (Math.random() - .5) * 18));
+    }
     // frost twinkles on frozen beds
     if (Math.random() < dt * 3) {
       const fr = plotViews.filter(v => v.frozen);
