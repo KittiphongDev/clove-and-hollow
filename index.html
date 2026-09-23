@@ -18,6 +18,7 @@
     font-family: "Fredoka", "Nunito", "Trebuchet MS", system-ui, sans-serif;
   }
   [hidden] { display: none !important; }
+  *, *::before, *::after { box-sizing: border-box; }
   * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
   body { background: var(--sky); color: var(--ink); font-size: 15px; -webkit-font-smoothing: antialiased; }
@@ -191,9 +192,9 @@
   /* ---------- panels ---------- */
   .backdrop {
     position: fixed; inset: 0; background: rgba(40,32,28,.35); display: grid; place-items: center;
-    padding: 16px; z-index: 20;
+    grid-template-columns: minmax(0, 1fr); padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20;
   }
-  .panel { width: min(420px, 100%); padding: 18px 20px 20px; position: relative; max-height: 90%; overflow: auto; }
+  .panel { width: min(420px, 100%); max-width: 100%; min-width: 0; padding: 18px 18px 20px; position: relative; max-height: 90%; overflow: auto; }
   .panel h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; text-wrap: balance; }
   .panel p { margin: 0 0 12px; color: var(--ink-soft); line-height: 1.45; }
   .panel .close { position: absolute; top: 10px; right: 10px; border: 0; background: none; font-size: 22px; width: 36px; height: 36px; border-radius: 10px; }
@@ -523,10 +524,9 @@
   const cam = { az: HOME.az, el: HOME.el, r: HOME.r, target: HOME.target.clone() };      // where the camera is heading
   const view = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };          // where it is (eased)
   function placeCamera(dt) {
-    if (inspecting !== null && viewLock) {       // close-ups orbit their subject: 180° around, from low to straight down
+    if (inspecting !== null && viewLock) {       // close-ups orbit their subject: all the way around, from ground level to straight down
       cam.target.copy(viewLock.target);
-      cam.az = Math.max(viewLock.az - Math.PI / 2, Math.min(viewLock.az + Math.PI / 2, cam.az));
-      cam.el = Math.max(.3, Math.min(1.52, cam.el));
+      cam.el = Math.max(.06, Math.min(1.52, cam.el));
     }
     const k = 1 - Math.exp(-dt * 10);
     view.az += (cam.az - view.az) * k; view.el += (cam.el - view.el) * k; view.r += (cam.r - view.r) * k;
@@ -1621,13 +1621,14 @@
     }
     renderInspect();
     rollCritter(i);
+    upModels.nets.visible = false;                 // the hail net would block the close-up
   }
   function exitInspect() {
     if (inspecting === null) return;
     bugs.forEach(b => b.parent && b.parent.remove(b)); bugs.length = 0;
     bedCritters.forEach(c => c.parent && c.parent.remove(c)); bedCritters.length = 0;
     cam.az = savedCam.az; cam.el = savedCam.el; cam.r = savedCam.r; cam.target.copy(savedCam.target); ZOOM.min = 9;
-    inspecting = null; viewLock = null; document.body.classList.remove('inspecting'); $('#inspect').hidden = true; sfx.tap(); updateHUD();
+    inspecting = null; viewLock = null; showUpgrades(); document.body.classList.remove('inspecting'); $('#inspect').hidden = true; sfx.tap(); updateHUD();
   }
 
   // ================= RARE CRITTERS =================
@@ -2328,7 +2329,7 @@
     if (d > ROAM) cam.target.multiplyScalar(ROAM / d);
   }
   const zoomBy = f => { cam.r = clamp(cam.r * f, ZOOM.min, ZOOM.max); };
-  const turn = (dx, dy) => { cam.az -= dx * .006; cam.el = clamp(cam.el + dy * .004, .3, 1.52); };
+  const turn = (dx, dy) => { cam.az -= dx * .006; cam.el = clamp(cam.el + dy * .004, inspecting !== null ? .06 : .3, 1.52); };
   const twoInfo = () => {
     const [a, b] = [...pointers.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
