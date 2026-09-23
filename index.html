@@ -163,6 +163,16 @@
   .pill { border-radius: 999px; padding: 1px 10px; font-size: 13px; }
   .pill.good { background: #dcefcf; color: #35602a; } .pill.meh { background: #f6e3b0; color: #7a5a14; } .pill.bad { background: #f3d0c4; color: #8e2f1d; }
   .inspect .how { margin: 0; font-size: 13.5px; color: var(--ink-soft); }
+  .modes { display: flex; gap: 6px; }
+  .mode { flex: 1; border: 2px solid var(--edge); border-radius: 12px; background: var(--paper-2); padding: 5px 8px; font-weight: 600; font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+  .mode[aria-pressed="true"] { background: var(--garlic); color: #fff; }
+  .crit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .crit.unknown { background: #f1ece2; }
+  .crit.unknown h3 { color: var(--ink-soft); letter-spacing: .1em; }
+  .rar { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; display: inline-block; margin-top: 2px; }
+  .rar.r1 { background: #e6efe0; color: #45623a; } .rar.r2 { background: #dfeef2; color: #2f6272; } .rar.r3 { background: #ebe0f2; color: #6c4581; }
+  .rar.r4 { background: #f6e3b0; color: #7a5a14; } .rar.r5 { background: linear-gradient(90deg, #f6dc8a, #fff1b0); color: #6b4a10; }
+  .crit-row { display: flex; flex-wrap: wrap; gap: 6px; }
   body.inspecting .hud-bottom, body.inspecting .camctl { display: none; }
   @media (max-width: 640px) { .stages { grid-template-columns: repeat(3, 1fr); } .facts { grid-template-columns: 1fr; } }
   .i { width: 18px; height: 18px; vertical-align: -4px; display: inline-block; }
@@ -335,12 +345,26 @@
   // which pests each garlic attracts, and the nightly chance of an infestation
   const PEST_OF = { white: [['aphid'], .06], purple: [['aphid', 'thrips'], .09], rocambole: [['thrips', 'fly'], .12], creole: [['thrips', 'slug'], .12], elephant: [['fly', 'slug', 'aphid'], .16] };
   VARIETIES.forEach(v => { [v.pests, v.risk] = PEST_OF[v.id]; });
+  // rare critters: ok(ctx) says when one can appear; w = how likely among those that can
+  const CRITTERS = {
+    ladybug:     { name: 'Ladybug',              rarity: 1, kind: 'crawl', col: '#d23b2f', col2: '#1f1a17', w: 10, when: 'Sunny days, any season', ok: c => !c.rain, perk: 'Aphids show up less often.' },
+    cabbage:     { name: 'Cabbage White',        rarity: 1, kind: 'fly',   col: '#f6f3ea', col2: '#3d302a', w: 9,  when: 'Spring and summer', ok: c => c.warm },
+    snail:       { name: 'Garden Snail',         rarity: 2, kind: 'crawl', col: '#b98a5a', col2: '#e2cfa8', w: 8,  when: 'Rainy days', ok: c => c.rain },
+    stag:        { name: 'Stag Beetle',          rarity: 2, kind: 'crawl', col: '#4a2e22', col2: '#8a5a3a', w: 6,  when: 'Summer', ok: c => c.season === 'Summer' },
+    swallowtail: { name: 'Swallowtail',          rarity: 3, kind: 'fly',   col: '#f2cf4a', col2: '#2b2522', w: 4,  when: 'Warm days, on perfectly healthy garlic', ok: c => c.warm && c.healthy },
+    dragonfly:   { name: 'Dragonfly',            rarity: 3, kind: 'fly',   col: '#3a9fb0', col2: '#dff1f4', w: 12, when: 'The day of, or after, a hailstorm', ok: c => c.afterStorm, perk: 'Onion flies show up less often.' },
+    firefly:     { name: 'Firefly',              rarity: 3, kind: 'fly',   col: '#3d3a33', col2: '#f6e26b', w: 6,  when: 'Rainy autumn days', ok: c => c.rain && c.season === 'Autumn', perk: 'Its glow lights up the terrarium.' },
+    luna:        { name: 'Luna Moth',            rarity: 4, kind: 'fly',   col: '#bfe3b0', col2: '#e8c25a', w: 2,  when: 'Autumn, very rarely', ok: c => c.season === 'Autumn' },
+    golden:      { name: 'Golden Garlic Beetle', rarity: 5, kind: 'crawl', col: '#e8b84a', col2: '#fff1b0', w: 6,  when: 'Only on ready Elephant garlic', ok: c => c.ready && c.v === 'elephant', perk: 'Every bulb sells for 1 extra coin.' }
+  };
+  const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary'];
+  const bulbPrice = v => v.sell + (S.bugbook.golden ? 1 : 0);
   const perVar = n => Object.fromEntries(VARIETIES.map(v => [v.id, n]));
 
   function freshState() {
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
-      day: 1, coins: 12, cloves, bulbs: perVar(0), harvested: 0, rain: false, seed: 'white', tool: 'plant', sound: true,
+      day: 1, coins: 12, cloves, bulbs: perVar(0), harvested: 0, rain: false, seed: 'white', tool: 'plant', sound: true, bugbook: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: GRID * GRID }, (_, i) => ({ locked: i < 8, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9 }))
     };
@@ -379,6 +403,9 @@
     thrips: (cls = 'i') => svgI('<path d="M12 3c1.5 0 2 2 2 4v11c0 2-1 3-2 3s-2-1-2-3V7c0-2 .5-4 2-4z" fill="#d6ba6c"/><path d="M10 9l-5 2M14 9l5 2M10 13l-5 3M14 13l5 3" fill="none" stroke-width="1.3"/>', cls),
     fly: (cls = 'i') => svgI('<ellipse cx="7" cy="9" rx="5" ry="3" fill="#dfe8ee" transform="rotate(-25 7 9)"/><ellipse cx="17" cy="9" rx="5" ry="3" fill="#dfe8ee" transform="rotate(25 17 9)"/><ellipse cx="12" cy="14" rx="3.5" ry="5.5" fill="#4a4f55"/><circle cx="12" cy="8" r="2.4" fill="#8b2f2f"/>', cls),
     slug: (cls = 'i') => svgI('<path d="M3 18c0-4 5-6 10-6 3 0 5-3 7-3s2 3 0 5c-1 2-2 5-7 5H4c-1 0-1-1-1-1z" fill="#a07a55"/><path d="M17 9l-1-4M20 9l1-4" fill="none"/><circle cx="16" cy="5" r="1" fill="#3d302a"/><circle cx="21" cy="5" r="1" fill="#3d302a"/>', cls),
+    jar: (cls = 'i') => svgI('<rect x="5" y="6" width="14" height="15" rx="3" fill="#dff1f4"/><rect x="4" y="3" width="16" height="3.5" rx="1" fill="#9c7650"/><path d="M5.5 18c2-1.5 4 0 6.5-1s4-1 6.5 0v1.5a2.5 2.5 0 0 1-2.5 2.5H8a2.5 2.5 0 0 1-2.5-2.5z" fill="#6f9e58"/>', cls),
+    hand: (cls = 'i') => svgI('<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7c0 5-3 8-7 8-3 0-5-2-6-5l-1.5-3a1.5 1.5 0 0 1 2.6-1.5L8 14z" fill="#f3d6b8"/>', cls),
+    net: (cls = 'i') => svgI('<path d="M3 21l7-7" stroke="#9c7650" stroke-width="2.8"/><ellipse cx="15" cy="9" rx="6.5" ry="6" fill="#fbf6ea"/><path d="M10 6l10 6M9.5 10l9-5M13 3.5l-1 11M17 3.5v11" fill="none" stroke-width="1"/>', cls),
     lens: (cls = 'i') => svgI('<circle cx="10" cy="10" r="6.5" fill="#dff1f4" stroke-width="2.4"/><path d="M15 15l6 6" stroke-width="3.4"/><path d="M7 8a3.5 3.5 0 0 1 3-2" fill="none" stroke="#fff" stroke-width="1.6"/>', cls),
     book: (cls = 'i') => svgI('<path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1z" fill="#8a5fa0"/><path d="M20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z" fill="#a47bb8"/>', cls),
     fire: (cls = 'i') => svgI('<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" fill="#f28b30"/><path d="M12 13c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill="#f6c445"/>', cls),
@@ -393,6 +420,22 @@
     moon: (cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#f2cf6b" stroke="#3d302a" stroke-width="1.6"/></svg>`,
     lock: (cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5" fill="#c9a15a" stroke="#3d302a" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#3d302a" stroke-width="2"/></svg>`
   };
+
+  function critterSVG(id, known, cls = 'i') {
+    const C = CRITTERS[id], a = known ? C.col : '#5b524b', b = known ? C.col2 : '#4a423c';
+    let body;
+    if (id === 'dragonfly') body = `<path d="M12 4v17" stroke="${a}" stroke-width="2.6"/>` + [[6.5, 8, 5.5], [17.5, 8, 5.5], [6.5, 11, 5], [17.5, 11, 5]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="1.6" fill="${b}" opacity=".9"/>`).join('') + `<circle cx="12" cy="4" r="2" fill="${a}"/>`;
+    else if (C.kind === 'fly') {
+      const w = id === 'firefly' ? (known ? '#cfc8b6' : a) : a;
+      body = `<path d="M12 12C8 3 2 4 3 9s5 4 9 3zM12 12c4-9 10-8 9-3s-5 4-9 3z" fill="${w}"/><path d="M12 12c-4 1-7 4-5 7s4-1 5-4zM12 12c4 1 7 4 5 7s-4-1-5-4z" fill="${w}"/>` +
+        (id === 'firefly' ? `<circle cx="12" cy="17" r="2.6" fill="${b}"/>` : `<circle cx="7" cy="8" r="1.6" fill="${b}"/><circle cx="17" cy="8" r="1.6" fill="${b}"/>`) +
+        (id === 'luna' ? `<path d="M8 19l-1.5 4M16 19l1.5 4" stroke="${a}" stroke-width="1.8"/>` : '') + `<path d="M12 6v12" stroke-width="1.8"/>`;
+    } else if (id === 'snail') body = `<path d="M3 19h15c2 0 3-1 3-3" fill="none" stroke="${known ? '#cdb899' : a}" stroke-width="3.4"/><circle cx="11" cy="13" r="6" fill="${a}"/><path d="M8 13a3 3 0 1 0 3-3" fill="none" stroke="${b}" stroke-width="1.6"/>`;
+    else body = `<ellipse cx="12" cy="13.5" rx="6.5" ry="7.5" fill="${a}"/><circle cx="12" cy="5.5" r="3" fill="${id === 'golden' && known ? '#8a6220' : b}"/>` +
+      (id === 'ladybug' && known ? '<circle cx="9" cy="11" r="1.4" fill="#1f1a17"/><circle cx="15" cy="11" r="1.4" fill="#1f1a17"/><circle cx="9.5" cy="16" r="1.4" fill="#1f1a17"/><circle cx="14.5" cy="16" r="1.4" fill="#1f1a17"/>' : '') +
+      (id === 'stag' ? `<path d="M10 4l-2-3M14 4l2-3" stroke="${b}" stroke-width="1.8"/>` : '') + '<path d="M12 7v13" stroke-width="1"/>';
+    return svgI(body, cls);
+  }
 
   // ================= AUDIO =================
   let ac = null;
@@ -1042,8 +1085,8 @@
   const marketHTML = () => {
     const owned = VARIETIES.filter(v => S.bulbs[v.id] > 0);
     const sellRows = owned.length ? owned.map(v => `
-      <div class="row">${ICON.bulb(v, 'i lg')}<div class="what"><b>${v.name} ×${S.bulbs[v.id]}</b><small>${ICON.coin()} ${v.sell} each</small></div>
-        <div class="acts"><button class="btn" data-act="sell" data-arg="${v.id}">Sell 1</button><button class="btn primary" data-act="sellAll" data-arg="${v.id}">Sell all · ${v.sell * S.bulbs[v.id]}</button></div></div>`).join('')
+      <div class="row">${ICON.bulb(v, 'i lg')}<div class="what"><b>${v.name} ×${S.bulbs[v.id]}</b><small>${ICON.coin()} ${bulbPrice(v)} each${S.bugbook.golden ? ' (golden beetle bonus)' : ''}</small></div>
+        <div class="acts"><button class="btn" data-act="sell" data-arg="${v.id}">Sell 1</button><button class="btn primary" data-act="sellAll" data-arg="${v.id}">Sell all · ${bulbPrice(v) * S.bulbs[v.id]}</button></div></div>`).join('')
       : `<div class="row"><div class="what"><small>No bulbs to sell yet. Harvest some garlic first.</small></div></div>`;
     const buyRows = VARIETIES.map(v => unlocked(v) ? `
       <div class="row">${ICON.clove(v, 'i lg')}<div class="what"><b>${v.name} cloves ×${PRICE.packSize}</b><small>${facts(v)}</small></div>
@@ -1071,6 +1114,7 @@
     <li>There are no labels on the beds. <b>Read the plants:</b> dark soil is watered, bigger plants have grown, yellow drooping leaves with a bulb showing mean it’s ready.</li>
     <li>Garlic grows a full step each watered night, and a little (0.4) on dry nights. Rain waters everything.</li>
     <li><b>Bugs hide.</b> Inspect beds to find and squish them. Left alone they make the garlic sick (spotted, yellow), then very sick (brown, drooping), and finally it withers. Sick garlic grows slower and gives fewer bulbs.</li>
+    <li><b>Rare critters</b> sometimes visit a bed while you inspect it. Switch to the net to catch them for the <b>terrarium</b> by the barn.</li>
     <li>The <b>handbook</b> (book button) shows every garlic’s stages and the pests that attack it.</li>
     <li><b>Wild weather</b> is forecast a day ahead. Build protection at the barn.</li>
     <li><b>Camera:</b> drag to move, right-drag (or Shift+drag) to turn, scroll to zoom. On touch: one finger moves, two fingers pinch and twist. Keys: WASD move, Q/E turn, Z/X zoom, F whole island, R reset, 1 to 5 pick a garlic.</li></ul>
@@ -1114,7 +1158,10 @@
         <header>${ICON[id]('i xl')}<div><h3>${P.name}</h3><small>Attacks ${VARIETIES.filter(v => v.pests.includes(id)).map(v => v.name).join(', ')}</small></div></header>
         <dl class="facts one"><div><dt>Where to look</dt><dd>${P.where}</dd></div><div><dt>Damage signs</dt><dd>${P.signs}</dd></div><div><dt>How to kill</dt><dd>${P.how}</dd></div></dl>
       </article>`).join('');
-    else body = `<p class="note">Rare butterflies and beetles are on their way. You’ll catch them with a net while inspecting beds, and keep them in a terrarium by the barn.</p>`;
+    else body = `<p class="note">Rare critters sometimes visit a bed while you inspect it. Switch to the <b>net</b> and tap them before they leave. Swatting scares them off. Everything you catch lives in the terrarium by the barn, and some give your farm a bonus.</p><div class="crit-grid">` +
+      Object.entries(CRITTERS).map(([id, C]) => { const n = S.bugbook[id] || 0; return `<article class="entry crit${n ? '' : ' unknown'}">
+        <header>${critterSVG(id, !!n, 'i xl')}<div><h3>${n ? C.name : '???'}</h3><span class="rar r${C.rarity}">${RARITY[C.rarity]}</span></div></header>
+        <dl class="facts one"><div><dt>Where and when</dt><dd>${C.when}</dd></div>${n ? `<div><dt>Caught</dt><dd>${n}</dd></div>` : ''}${C.perk ? `<div><dt>Bonus</dt><dd>${n ? C.perk : 'Catch it to find out.'}</dd></div>` : ''}</dl></article>`; }).join('') + '</div>';
     return `<h2>Farmer’s handbook</h2>${tabs}<div class="hb">${body}</div>`;
   };
 
@@ -1144,13 +1191,13 @@
     sound() { S.sound = !S.sound; if (S.sound) sfx.tap(); },
     reset() {
       if (!resetArmed) { resetArmed = true; setTimeout(() => { resetArmed = false; renderPanel(); }, 4000); return; }
-      resetArmed = false; S = freshState(); S.plots.forEach((_, i) => refreshPlot(i)); showUpgrades(); closePanel(); toast('A fresh start. Welcome to the farm.');
+      resetArmed = false; S = freshState(); S.plots.forEach((_, i) => refreshPlot(i)); showUpgrades(); buildTerrarium(); closePanel(); toast('A fresh start. Welcome to the farm.');
     }
   };
   function sellN(id, n) {
     if (!n) return;
-    const v = V[id]; S.bulbs[id] -= n; S.coins += n * v.sell; sfx.coin();
-    floatText(stall.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `${ICON.coin()} +${n * v.sell}`);
+    const v = V[id], each = bulbPrice(v); S.bulbs[id] -= n; S.coins += n * each; sfx.coin();
+    floatText(stall.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `${ICON.coin()} +${n * each}`);
   }
 
   // ================= FARM ACTIONS =================
@@ -1310,10 +1357,18 @@
     }
     renderInspect(); save();
   }
-  const tapBug = (x, y) => { const b = bugAt(x, y); if (b) squash(b); };
-  const swipeAt = (x, y) => { const b = bugAt(x, y); if (b && PESTS[b.userData.type].swipe) squash(b); };
+  function tapBug(x, y) {
+    const c = critterAt(x, y);
+    if (c) return onCritterTap(c);
+    if (inspecting === 'terra') return;
+    const b = bugAt(x, y); if (!b) return;
+    if (insMode === 'net') { if (Date.now() - netWarned > 4000) { netWarned = Date.now(); toast('The net is for critters. Switch to Swat for pests.'); } return; }
+    squash(b);
+  }
+  const swipeAt = (x, y) => { if (insMode !== 'swat' || inspecting === 'terra') return; const b = bugAt(x, y); if (b && PESTS[b.userData.type].swipe) squash(b); };
 
   function renderInspect() {
+    if (inspecting === 'terra') return renderTerra();
     const i = inspecting, p = S.plots[i], el = $('#inspect'); el.hidden = false;
     const done = `<button class="btn primary" data-ins="done">Done</button>`;
     if (p.stage < 0) { el.innerHTML = `<header><div class="t"><b>Empty bed</b><small>Nothing planted here yet.</small></div>${done}</header>`; return; }
@@ -1327,15 +1382,23 @@
         <div><dt>Health</dt><dd><span class="pill ${tone}">${health}</span></dd></div>
         <div><dt>Bugs</dt><dd>${bugs.length ? `${ICON[p.pest]()} ${PESTS[p.pest].name} ×${bugs.length}` : 'None found'}</dd></div>
       </dl>
+      <div class="modes" role="group" aria-label="Hand tool">
+        <button class="mode" data-ins="swat" aria-pressed="${insMode === 'swat'}">${ICON.hand()} Swat pests</button>
+        <button class="mode" data-ins="net" aria-pressed="${insMode === 'net'}">${ICON.net()} Net critters</button>
+      </div>
       ${bugs.length ? `<p class="how">${PESTS[p.pest].how}</p>` : ''}`;
   }
   $('#inspect').addEventListener('click', e => {
     const b = e.target.closest('[data-ins]'); if (!b) return;
-    if (b.dataset.ins === 'done') return exitInspect();
+    const act = b.dataset.ins;
+    if (act === 'done') return exitInspect();
+    if (act === 'book') { hbTab = 'critters'; sfx.tap(); return openPanel(handbookHTML, true); }
+    if (act === 'swat' || act === 'net') { insMode = act; sfx.tap(); return renderInspect(); }
     const p = S.plots[inspecting];
-    if (!p.watered) { p.watered = true; sfx.water(); splash(inspecting); refreshPlot(inspecting); save(); renderInspect(); }
+    if (act === 'water' && !p.watered) { p.watered = true; sfx.water(); splash(inspecting); refreshPlot(inspecting); save(); renderInspect(); }
   });
   function enterInspect(i) {
+    if (inspecting !== null) return;
     const p = S.plots[i];
     inspecting = i; savedCam = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };
     ZOOM.min = 3; cam.target.copy(plotViews[i].g.position).setY(.35); cam.r = 4.6; cam.el = .92;
@@ -1345,12 +1408,205 @@
       setTimeout(() => { if (inspecting === i && bugs.length) toast(`${PESTS[p.pest].name}! ${PESTS[p.pest].how}`); }, 700);
     }
     renderInspect();
+    rollCritter(i);
   }
   function exitInspect() {
     if (inspecting === null) return;
     bugs.forEach(b => b.parent && b.parent.remove(b)); bugs.length = 0;
+    bedCritters.forEach(c => c.parent && c.parent.remove(c)); bedCritters.length = 0;
     cam.az = savedCam.az; cam.el = savedCam.el; cam.r = savedCam.r; cam.target.copy(savedCam.target); ZOOM.min = 9;
     inspecting = null; document.body.classList.remove('inspecting'); $('#inspect').hidden = true; sfx.tap(); updateHUD();
+  }
+
+  // ================= RARE CRITTERS =================
+  // Sometimes a rare critter visits a bed while you inspect it. Net it before it leaves; swatting scares it off.
+  let insMode = 'swat', netWarned = 0;
+  const bedCritters = [], terraCritters = [];
+  const glowMats = [];
+  function critterCtx(p) {
+    const s = seasonInfo();
+    return { rain: S.rain, season: s.season, warm: s.season === 'Spring' || s.season === 'Summer', healthy: !p.pest && p.sick === 0,
+      afterStorm: !!S.lastStorm && S.day - S.lastStorm <= 1, ready: isReady(p), v: p.v };
+  }
+  function makeCritter(id) {
+    const C = CRITTERS[id], g = new THREE.Group(), d = { id, wings: [], ph: Math.random() * 6 };
+    const basic = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: .95 });
+    const wing = (w, h, m, s, z, ang = 0) => {
+      const piv = new THREE.Group(), geo = new THREE.PlaneGeometry(w, h); geo.translate(w / 2, 0, 0);
+      const wm = new THREE.Mesh(geo, m); wm.rotation.x = -Math.PI / 2; wm.rotation.z = ang;
+      if (s < 0) wm.scale.x = -1;
+      piv.add(wm); piv.position.set(0, .01, z); piv.userData.s = s; g.add(piv); d.wings.push(piv); return wm;
+    };
+    if (C.kind === 'fly') {
+      if (id === 'dragonfly') {
+        g.add(mesh(new THREE.CylinderGeometry(.012, .008, .3, 5).rotateX(Math.PI / 2), mat(C.col), 0, 0, -.04));
+        g.add(mesh(new THREE.SphereGeometry(.028, 6, 5), mat(C.col), 0, 0, .12));
+        const wm = basic(C.col2); wm.opacity = .55;
+        for (const s of [-1, 1]) { wing(.2, .04, wm, s, .06); wing(.18, .04, wm, s, .02); }
+      } else {
+        g.add(mesh(new THREE.CylinderGeometry(.012, .01, .1, 5).rotateX(Math.PI / 2), mat(id === 'firefly' ? C.col : '#3d302a')));
+        if (id === 'firefly') {
+          const gm = new THREE.MeshBasicMaterial({ color: C.col2 }); glowMats.push(gm);
+          const glow = new THREE.Mesh(new THREE.SphereGeometry(.022, 6, 5), gm); glow.position.set(0, 0, -.05); g.add(glow);
+          for (const s of [-1, 1]) wing(.05, .045, basic('#cfc8b6'), s, .01);
+        } else {
+          const size = id === 'luna' ? 1.25 : 1, wm = basic(C.col), accent = basic(C.col2);
+          for (const s of [-1, 1]) {
+            const fw = wing(.11 * size, .1 * size, wm, s, .025);
+            const hw = wing(.08 * size, .075 * size, wm, s, -.04);
+            const dot = new THREE.Mesh(new THREE.CircleGeometry(.018 * size, 8), accent); dot.position.set(.07 * size, 0, .002); fw.add(dot);
+            if (id === 'swallowtail') { const band = new THREE.Mesh(new THREE.PlaneGeometry(.1, .018), accent); band.position.set(.05, -.035, .002); fw.add(band); }
+            if (id === 'luna') { const tail = new THREE.Mesh(new THREE.PlaneGeometry(.025, .09), wm); tail.position.set(.03, -.07, 0); hw.add(tail); }
+          }
+        }
+      }
+    } else if (id === 'snail') {
+      const body = mesh(new THREE.SphereGeometry(.05, 8, 6), mat('#cdb899')); body.scale.set(.7, .5, 2); g.add(body);
+      const shell = mesh(new THREE.SphereGeometry(.06, 10, 8), mat(C.col), 0, .06, -.02); g.add(shell);
+      const swirl = mesh(new THREE.TorusGeometry(.035, .01, 6, 14), mat(C.col2), .055, .065, -.02); swirl.rotation.y = Math.PI / 2; g.add(swirl);
+      for (const s of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(.005, .005, .05, 4), mat('#cdb899'), s * .015, .04, .1));
+    } else {
+      const shellM = id === 'golden' ? new THREE.MeshStandardMaterial({ color: C.col, metalness: .75, roughness: .3, emissive: '#6b4a10', emissiveIntensity: .35 }) : mat(C.col);
+      const sz = id === 'stag' ? 1.3 : id === 'golden' ? 1.2 : 1;
+      const body = mesh(new THREE.SphereGeometry(.045 * sz, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), shellM); body.scale.set(1, .8, 1.25); g.add(body);
+      g.add(mesh(new THREE.SphereGeometry(.022 * sz, 7, 6), mat(id === 'golden' ? '#8a6220' : C.col2), 0, .01, .055 * sz));
+      if (id === 'ladybug') for (const [x, z] of [[.02, .015], [-.02, .015], [.022, -.02], [-.022, -.02], [0, -.035]])
+        g.add(mesh(new THREE.SphereGeometry(.009, 5, 4), mat('#1f1a17'), x, .03, z));
+      if (id === 'stag') for (const s of [-1, 1]) { const m = mesh(new THREE.ConeGeometry(.01, .06, 4), mat(C.col2), s * .015, .015, .1); m.rotation.x = Math.PI / 2; m.rotation.z = s * .4; g.add(m); }
+    }
+    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(1.3); g.add(hit);
+    g.userData = d;
+    return g;
+  }
+  // one animation for critters both on beds and in the terrarium; `box` limits where they roam
+  function animCritter(c, t, dt, box) {
+    const d = c.userData, C = CRITTERS[d.id];
+    if (d.leaving) return;
+    if (C.kind === 'fly') {
+      const sp = d.id === 'dragonfly' ? 1.4 : .8;
+      c.position.set(Math.sin(t * sp * .7 + d.ph) * box.x, box.y + Math.sin(t * sp * 1.4 + d.ph) * box.h, Math.sin(t * sp * 1.4 + d.ph) * Math.cos(t * sp * .7 + d.ph) * box.z);
+      c.rotation.y = Math.atan2(Math.cos(t * sp * .7 + d.ph), Math.cos(t * sp * 1.4 + d.ph)) ;
+      const flap = d.id === 'dragonfly' ? Math.sin(t * 60) * .35 : Math.sin(t * (d.id === 'firefly' ? 40 : 14) + d.ph) * .9;
+      d.wings.forEach(w => { w.rotation.z = w.userData.s * flap; });
+    } else {
+      d.h = d.h ?? Math.random() * 6.28;
+      const spd = d.id === 'snail' ? .05 : .16;
+      c.position.x += Math.sin(d.h) * spd * dt; c.position.z += Math.cos(d.h) * spd * dt; c.position.y = box.floor;
+      if (Math.abs(c.position.x) > box.x || Math.abs(c.position.z) > box.z || Math.random() < dt * .3) {
+        d.h += 1.5 + Math.random() * 2; c.position.x = Math.max(-box.x, Math.min(box.x, c.position.x)); c.position.z = Math.max(-box.z, Math.min(box.z, c.position.z));
+      }
+      c.rotation.y = d.h;
+    }
+  }
+  const BED_BOX = { x: .6, z: .6, y: .95, h: .2, floor: .24 };
+  const TERRA_BOX = { x: .38, z: .18, y: .42, h: .12, floor: .1 };
+  function updateCritters(dt, t) {
+    for (let k = bedCritters.length - 1; k >= 0; k--) {
+      const c = bedCritters[k], d = c.userData;
+      animCritter(c, t, dt, BED_BOX);
+      d.life -= dt;
+      if (d.life <= 0 && !d.leaving) critterLeaves(c, `The ${CRITTERS[d.id].name} wandered off.`);
+    }
+    terraCritters.forEach(c => animCritter(c, t, dt, TERRA_BOX));
+    glowMats.forEach((m, k) => m.color.setRGB(.95, .85 + Math.sin(t * 3 + k) * .1, .3 + Math.max(0, Math.sin(t * 3 + k)) * .4));
+  }
+  function critterLeaves(c, msg) {
+    const d = c.userData; d.leaving = true;
+    const i = bedCritters.indexOf(c); if (i >= 0) bedCritters.splice(i, 1);
+    const from = c.position.clone(), fly = CRITTERS[d.id].kind === 'fly';
+    tween(1, k => { if (fly) c.position.set(from.x + k * 2, from.y + k * 3, from.z - k * 1.5); c.scale.setScalar(Math.max(.01, 1 - k)); }, () => c.parent && c.parent.remove(c));
+    if (msg && inspecting !== null) toast(msg);
+  }
+  function rollCritter(i) {
+    const p = S.plots[i];
+    if (p.stage < 0 || p.dead || p.critterDay === S.day) return;
+    p.critterDay = S.day;
+    if (Math.random() > .25) return;
+    const ctx = critterCtx(p);
+    const pool = Object.entries(CRITTERS).filter(([id, C]) => C.ok(ctx) && (id !== 'golden' || Math.random() < .5));
+    if (!pool.length) return;
+    let r = Math.random() * pool.reduce((a, [, C]) => a + C.w, 0), id = pool[0][0];
+    for (const [k, C] of pool) { if ((r -= C.w) <= 0) { id = k; break; } }
+    setTimeout(() => {
+      if (inspecting !== i) return;
+      const c = makeCritter(id); c.userData.life = 9; plotViews[i].g.add(c); bedCritters.push(c);
+      c.position.set(0, BED_BOX.floor, 0);
+      burst(c.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .3, 0)), '#fff2a8', 10, { up: 1, size: .03, life: .8 });
+      tone(880, .15, 'sine', .06); tone(1175, .25, 'sine', .06, null, .12);
+      toast(`A ${CRITTERS[id].name}! ${insMode === 'net' ? 'Catch it with the net!' : 'Switch to the net to catch it.'}`);
+    }, 1200 + Math.random() * 1500);
+  }
+  function critterAt(x, y) {
+    ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const list = inspecting === 'terra' ? terraCritters : bedCritters;
+    const hits = raycaster.intersectObjects(list.filter(c => !c.userData.leaving), true);
+    let o = hits[0] && hits[0].object;
+    while (o && !o.userData.id) o = o.parent;
+    return o || null;
+  }
+  function onCritterTap(c) {
+    const d = c.userData, C = CRITTERS[d.id], wp = c.getWorldPosition(new THREE.Vector3());
+    if (inspecting === 'terra') { toast(`${C.name} · ${RARITY[C.rarity]}`); tween(.4, k => { c.position.y += Math.sin(k * Math.PI) * .01; }); tone(700, .1, 'triangle', .05); return; }
+    if (insMode !== 'net') { sfx.nope(); critterLeaves(c); toast(`Oops! You scared the ${C.name} away. Use the net for critters.`); return; }
+    // swoosh of the net, then off to the terrarium
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.16, .012, 6, 20), new THREE.MeshBasicMaterial({ color: '#fbf6ea', transparent: true }));
+    ring.position.copy(wp); ring.lookAt(camera.position); scene.add(ring);
+    tween(.45, k => { ring.scale.setScalar(1.6 - k); ring.material.opacity = 1 - k * .6; }, () => scene.remove(ring));
+    d.leaving = true; bedCritters.splice(bedCritters.indexOf(c), 1);
+    tween(.45, k => c.scale.setScalar(Math.max(.01, 1 - k)), () => c.parent && c.parent.remove(c));
+    burst(wp, '#fff2a8', 14, { up: 1.4, size: .035, life: .9 });
+    const first = !S.bugbook[d.id];
+    S.bugbook[d.id] = (S.bugbook[d.id] || 0) + 1; save(); buildTerrarium();
+    sfx.morning();
+    alertCard(() => critterSVG(d.id, true, ''), first ? `New critter: ${C.name}!` : `Caught another ${C.name}`,
+      `${RARITY[C.rarity]}. ${first ? (C.perk ? 'Bonus: ' + C.perk + ' ' : '') + 'It’s living in the terrarium now.' : 'It joins its friend in the terrarium.'}`, 3800);
+  }
+
+  // ----- terrarium by the barn -----
+  const terra = new THREE.Group(), terraInside = new THREE.Group();
+  (function buildTerraModel() {
+    const wood = '#9c7650';
+    terra.add(box(1.5, .1, 1, wood, 0, .8, 0));
+    for (const [x, z] of [[-.65, -.4], [.65, -.4], [-.65, .4], [.65, .4]]) terra.add(box(.1, .8, .1, wood, x, .4, z));
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.2, .75, .6), new THREE.MeshStandardMaterial({ color: '#e6f6f6', transparent: true, opacity: .16, roughness: .1, metalness: .2, depthWrite: false }));
+    glass.position.y = .85 + .375; terra.add(glass);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(glass.geometry), new THREE.LineBasicMaterial({ color: '#7a6452' }));
+    edges.position.copy(glass.position); terra.add(edges);
+    terra.add(box(1.24, .05, .64, '#7a5a3e', 0, 1.62, 0));
+    terraInside.position.y = .85; terra.add(terraInside);
+    terraInside.add(box(1.16, .1, .56, '#6f9e58', 0, .05, 0));
+    terraInside.add(mesh(new THREE.DodecahedronGeometry(.09, 0), mat('#a39f96'), .35, .14, -.1));
+    const log = mesh(new THREE.CylinderGeometry(.05, .05, .4, 7), mat('#7a5a3e'), -.2, .14, .1); log.rotation.z = Math.PI / 2; log.rotation.y = .4; terraInside.add(log);
+    for (const [x, z, c] of [[-.45, -.15, '#f4b6c8'], [.1, -.18, '#f2cf6b'], [.45, .15, '#c9a8dc']]) {
+      terraInside.add(mesh(new THREE.CylinderGeometry(.006, .006, .16, 3), mat('#5f8a48'), x, .18, z));
+      terraInside.add(mesh(new THREE.SphereGeometry(.035, 6, 5), mat(c), x, .27, z));
+    }
+  })();
+  terra.position.set(3.1, 0, -5.6); terra.rotation.y = -.5;
+  terra.userData = { kind: 'terrarium' }; scene.add(terra); clickables.push(terra);
+  function buildTerrarium() {
+    terraCritters.forEach(c => c.parent && c.parent.remove(c)); terraCritters.length = 0;
+    Object.keys(CRITTERS).filter(id => S.bugbook[id]).forEach(id => {
+      const c = makeCritter(id); c.scale.setScalar(.8); c.position.set((Math.random() - .5) * .6, .1, (Math.random() - .5) * .3);
+      terraInside.add(c); terraCritters.push(c);
+    });
+  }
+  function renderTerra() {
+    const el = $('#inspect'); el.hidden = false;
+    const ids = Object.keys(CRITTERS), have = ids.filter(id => S.bugbook[id]);
+    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${have.length} of ${ids.length} critters found</small></div><button class="btn primary" data-ins="done">Done</button></header>` +
+      (have.length ? `<div class="crit-row">${have.map(id => `<span class="pchip">${critterSVG(id, true)} ${CRITTERS[id].name}${S.bugbook[id] > 1 ? ' ×' + S.bugbook[id] : ''}</span>`).join('')}</div>`
+        : `<p class="how">Empty for now. Inspect beds, and when a rare critter shows up, switch to the net.</p>`) +
+      `<div><button class="btn mini" data-ins="book">See all critters in the handbook</button></div>`;
+  }
+  function enterTerra() {
+    if (inspecting !== null) return;
+    inspecting = 'terra'; savedCam = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };
+    ZOOM.min = 2; cam.target.copy(terra.position).setY(1.2); cam.r = 3.4; cam.el = .42;
+    cam.az = terra.rotation.y + .15;
+    document.body.classList.add('inspecting'); hoverPlane.visible = false; tipEl.hidden = true; sfx.tap();
+    renderTerra();
   }
 
   // ================= SLEEP =================
@@ -1387,13 +1643,16 @@
           const v = V[p.v];
           let opts = v.pests.filter(x => !PESTS[x].rainy || S.rain); if (!opts.length) opts = v.pests;
           p.pest = opts[Math.floor(Math.random() * opts.length)];
-          const [a, b] = PESTS[p.pest].count; p.pestN = a + Math.floor(Math.random() * (b - a + 1));
+          // critter bonuses: ladybugs keep aphids down, dragonflies keep onion flies down
+          if ((p.pest === 'aphid' && S.bugbook.ladybug) || (p.pest === 'fly' && S.bugbook.dragonfly)) { if (Math.random() < .4) p.pest = null; }
+          if (p.pest) { const [a, b] = PESTS[p.pest].count; p.pestN = a + Math.floor(Math.random() * (b - a + 1)); }
         }
         p.watered = false;
       });
       S.day++;
       // last night's forecast may come true; then maybe forecast trouble for tonight
       evt = S.forecast && Math.random() < .75 ? S.forecast : null;
+      if (evt === 'storm') S.lastStorm = S.day;
       const keys = Object.keys(EVENTS);
       S.forecast = S.day >= 3 && Math.random() < .2 ? keys[Math.floor(Math.random() * keys.length)] : null;
       S.rain = evt === 'storm' || Math.random() < .25;
@@ -1564,6 +1823,7 @@
     if (t.kind === 'barn') return 'Barn: seed saving and farm protection';
     if (t.kind === 'market') return 'Market stall: sell and buy';
     if (t.kind === 'cat') return 'Pickle the cat';
+    if (t.kind === 'terrarium') return 'Terrarium: your critter collection';
     const p = S.plots[t.i];
     if (p.locked) return `Overgrown bed \u00b7 tap to clear for ${PRICE.clear} coins`;
     return p.stage < 0 ? 'Empty bed' : `${V[p.v].name} bed`;
@@ -1582,6 +1842,7 @@
     else if (t.kind === 'market') { sfx.tap(); openPanel(marketHTML); }
     else if (t.kind === 'barn') { sfx.tap(); openPanel(barnHTML); }
     else if (t.kind === 'cat') onCat();
+    else if (t.kind === 'terrarium') enterTerra();
   }
 
   // Mouse: left-drag moves around, right-drag (or Shift+drag) turns, wheel zooms.
@@ -1699,6 +1960,7 @@
 
   S.plots.forEach((_, i) => refreshPlot(i));
   showUpgrades();
+  buildTerrarium();
   updateHUD();
   if (document.fonts) document.fonts.ready.then(() => { signMesh.material.map = labelTexture('GARLIC', 'fresh from the field'); signMesh.material.needsUpdate = true; });
   $('#loading').remove();
@@ -1747,7 +2009,7 @@
       p.material.opacity = Math.max(0, u.life / u.max);
       if (u.life <= 0) { scene.remove(p); parts.splice(k, 1); }
     }
-    updateBugs(dt, t); keyCamera(dt); placeCamera(dt);
+    updateBugs(dt, t); updateCritters(dt, t); keyCamera(dt); placeCamera(dt);
     waterTime += dt * (1 + rainMix * .8);
     const u = waterMat.uniforms;
     u.time.value = waterTime; u.fogColor.value.copy(scene.fog.color); u.fogNear.value = scene.fog.near; u.fogFar.value = scene.fog.far;
