@@ -824,7 +824,7 @@
     const hay = mesh(new THREE.CylinderGeometry(.42, .42, .8, 10), mat('#e2c36d'), -2.2, .42, 1.1); hay.rotation.z = Math.PI / 2; barn.add(hay);
   })();
   barn.position.set(6.2, 0, -3.4); barn.rotation.y = -.55;
-  barn.userData = { kind: 'barn' }; scene.add(barn); clickables.push(barn);
+  barn.userData.kind = 'barn'; scene.add(barn); clickables.push(barn);
 
   // ----- market stall -----
   function labelTexture(text, sub) {
