@@ -186,6 +186,20 @@
   .keep small { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   body.inspecting .hud-bottom, body.inspecting .camctl { display: none; }
   @media (max-width: 640px) { .stages { grid-template-columns: repeat(3, 1fr); } .facts { grid-template-columns: 1fr; } }
+  .lvrow { display: flex; align-items: center; gap: 6px; }
+  .lv { background: var(--garlic); color: #fff; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 700; line-height: 18px; }
+  .xpbar { flex: 1; min-width: 60px; height: 7px; border-radius: 99px; background: #e6dcc6; overflow: hidden; }
+  .xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #f2cf6b, #e8a93a); border-radius: 99px; transition: width .4s; }
+  .lvrow small { font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stars { color: #e8a93a; letter-spacing: 1px; font-size: .9em; }
+  .stars .dim { color: #d9cdb4; }
+  .up { color: var(--ink-soft); font-weight: 500; margin-left: 4px; }
+  .order .what small { display: block; margin-top: 2px; }
+  .lockt { font-size: 13px; color: var(--ink-soft); display: inline-flex; gap: 4px; align-items: center; }
+  .float.xp { color: #f6dc8a; font-size: 15px; }
+  .soilbar { display: inline-block; width: 44px; height: 6px; border-radius: 9px; background: #e6dcc6; overflow: hidden; }
+  .soilbar i { display: block; height: 100%; background: #7a5034; }
+  .act.dirt { background: #eadcc5; }
   .i { width: 18px; height: 18px; vertical-align: -4px; display: inline-block; }
   .i.lg { width: 34px; height: 34px; vertical-align: middle; }
 
@@ -278,6 +292,7 @@
 <header class="hud-top">
   <div class="card farm-card">
     <div class="wordmark">Clove <em>&amp;</em> Hollow</div>
+    <div class="lvrow"><span class="lv" id="lv">Lv 1</span><span class="xpbar" aria-hidden="true"><i id="xpfill"></i></span><small id="xptxt">0/40 XP</small></div>
     <div class="calendar"><b id="season">Autumn</b> · <span id="day">Day 1</span> · <span id="weather">Sunny</span></div>
   </div>
   <div class="res">
@@ -300,6 +315,7 @@
     <button class="act tool" data-tool="water" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg>Water</button>
     <button class="act tool harvest" data-tool="harvest" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M14 22c0-10 20-10 20 0" fill="none" stroke="#3d302a" stroke-width="2.6"/><circle cx="18" cy="21" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><circle cx="29" cy="20" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><path d="M7 23h34l-4 16a3 3 0 0 1-3 2H14a3 3 0 0 1-3-2z" fill="#c8955c" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 30h26M13 36h22" stroke="#9b6d3e" stroke-width="2"/></svg>Harvest</button>
     <button class="act tool lens" data-tool="inspect" aria-pressed="false"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12" fill="#dff1f4" stroke="#3d302a" stroke-width="3"/><path d="M29 29l12 12" stroke="#3d302a" stroke-width="6" stroke-linecap="round"/><path d="M29 29l12 12" stroke="#b08a61" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="3" ry="4" fill="#86c24f" stroke="#3d302a" stroke-width="1.4"/><path d="M14 15a7 7 0 0 1 6-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Inspect</button>
+    <button class="act tool dirt" data-tool="compost" id="compostTool" hidden aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 18h28l-3 22a3 3 0 0 1-3 2.5H16a3 3 0 0 1-3-2.5z" fill="#c9a77a" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 18c2-6 7-8 12-8s10 2 12 8" fill="#4a3526" stroke="#3d302a" stroke-width="2.4"/><circle cx="20" cy="13" r="2" fill="#86b25c"/><circle cx="28" cy="14" r="2" fill="#d98c3a"/></svg>Compost<span class="ct" id="compostCt">0</span></button>
     </div>
   </div>
 </footer>
@@ -329,6 +345,7 @@
   // ================= STATE =================
   const SAVE_KEY = 'clove-hollow-v2';
   const GRID = 4, SPACING = 1.9;
+  const PLOTS = GRID * GRID + 4;                        // 16 field beds + 4 greenhouse beds
   const PER_BED = 4;                   // cloves per bed = bulbs per harvest
   const PRICE = { clear: 15, crackYield: 6, packSize: 4 };
   const SEASONS = ['Autumn', 'Winter', 'Spring', 'Summer'];
@@ -351,11 +368,20 @@
     fly:    { name: 'Onion fly', col: '#4a4f55', count: [2, 3], grow: 1, max: 6, hp: 1,
               where: 'Buzz in loops above the bed.', signs: 'Wilting, flopping leaves as maggots eat the bulb.', how: 'Tap them in mid-air.' },
     slug:   { name: 'Slug',      col: '#a07a55', count: [1, 2], grow: 1, max: 4, hp: 2, rainy: true,
-              where: 'Creep slowly over the soil, mostly after rain.', signs: 'Ragged holes chewed in the leaves.', how: 'Tap each slug twice. They\u2019re tough.' }
+              where: 'Creep slowly over the soil, mostly after rain.', signs: 'Ragged holes chewed in the leaves.', how: 'Tap each slug twice. They\u2019re tough.' },
+    whitefly: { name: 'Whitefly', col: '#f4f4ee', like: 'fly', scale: .7, count: [3, 5], grow: 2, max: 9, hp: 1, indoor: true,
+              where: 'Flutter in little clouds around greenhouse garlic.', signs: 'Yellowing leaves with a sticky shine.', how: 'Tap them in the air.' },
+    mite:   { name: 'Spider mite', col: '#d0443a', like: 'aphid', scale: .6, count: [8, 12], grow: 4, max: 20, hp: 1, swipe: true, indoor: true,
+              where: 'Tiny red dots on the leaves, under fine webbing.', signs: 'Speckled, dusty-looking leaves.', how: 'Swipe them off the leaves, or tap them.' }
   };
+  const GH_PESTS = ['aphid', 'whitefly', 'mite'];                 // what finds its way into the greenhouse
   // which pests each garlic attracts, and the nightly chance of an infestation
   const PEST_OF = { white: [['aphid'], .06], purple: [['aphid', 'thrips'], .09], rocambole: [['thrips', 'fly'], .12], creole: [['thrips', 'slug'], .12], elephant: [['fly', 'slug', 'aphid'], .16] };
   VARIETIES.forEach(v => { [v.pests, v.risk] = PEST_OF[v.id]; });
+  // farm level that unlocks each garlic, and XP needed to reach the next level
+  const LEVEL_OF = { white: 1, purple: 1, rocambole: 2, creole: 4, elephant: 6 };
+  VARIETIES.forEach(v => { v.level = LEVEL_OF[v.id]; });
+  const xpNeed = lv => 40 + (lv - 1) * 30;
   // rare critters: ok(ctx) says when one can appear; w = how likely among those that can
   const CRITTERS = {
     ladybug:     { name: 'Ladybug',              rarity: 1, kind: 'crawl', col: '#d23b2f', col2: '#1f1a17', w: 10, when: 'Sunny days, any season', ok: c => !c.rain, perk: 'Aphids show up less often.' },
@@ -373,34 +399,43 @@
   const shown = id => S.display[id] || 0;
   const stored = id => (S.bugbook[id] || 0) - shown(id);
   const shownTotal = () => Object.keys(CRITTERS).reduce((a, id) => a + shown(id), 0);
-  const bulbPrice = v => v.sell + (S.bugbook.golden ? 1 : 0);
+  // bulbs are kept by quality: S.bulbs[id][stars], 1–3 stars
+  const STAR_MULT = [0, .75, 1, 1.5];
+  const bulbPrice = (v, q = 2) => Math.max(1, Math.round((v.sell + (S.bugbook.golden ? 1 : 0)) * STAR_MULT[q]));
+  const bulbN = (id, min = 1) => S.bulbs[id].slice(min).reduce((a, b) => a + b, 0);
+  function takeBulbs(id, n, min = 1) { for (let q = min; q <= 3 && n > 0; q++) { const k = Math.min(n, S.bulbs[id][q]); S.bulbs[id][q] -= k; n -= k; } }
+  const bulbTotal = () => VARIETIES.reduce((a, v) => a + bulbN(v.id), 0);
+  const soilWord = x => x >= 75 ? 'Rich' : x >= 50 ? 'Good' : x >= 25 ? 'Tired' : 'Poor';
   const perVar = n => Object.fromEntries(VARIETIES.map(v => [v.id, n]));
 
   function freshState() {
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
-      day: 1, coins: 12, cloves, bulbs: perVar(0), harvested: 0, rain: false, seed: 'white', tool: 'plant', sound: true, bugbook: {}, display: {}, lastStorm: 0,
+      day: 1, coins: 12, cloves, bulbs: Object.fromEntries(VARIETIES.map(v => [v.id, [0, 0, 0, 0]])), harvested: 0,
+      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false }, rain: false, seed: 'white', tool: 'plant', sound: true, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
-      plots: Array.from({ length: GRID * GRID }, (_, i) => ({ locked: i < 8, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9 }))
+      plots: Array.from({ length: PLOTS }, (_, i) => ({ locked: i < 8 || i >= 16, gh: i >= 16, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null }))
     };
   }
   let S = freshState();
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (saved && Array.isArray(saved.plots) && saved.plots.length === GRID * GRID) {
+    if (saved && Array.isArray(saved.plots) && (saved.plots.length === GRID * GRID || saved.plots.length === PLOTS)) {
       S = Object.assign(freshState(), saved);
-      S.cloves = Object.assign(perVar(0), saved.cloves); S.bulbs = Object.assign(perVar(0), saved.bulbs);
+      S.cloves = Object.assign(perVar(0), saved.cloves); S.bulbs = Object.fromEntries(VARIETIES.map(v => { const b = (saved.bulbs || {})[v.id]; return [v.id, Array.isArray(b) ? b : [0, 0, b || 0, 0]]; }));
+      while (S.plots.length < PLOTS) S.plots.push(freshState().plots[S.plots.length]);
+      if (saved.level == null) { S.xp = (saved.harvested || 0) * 3; S.level = 1; while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; } }
       S.upgrades = Object.assign({ tower: false, nets: false, hedge: false }, saved.upgrades);
       if (!saved.display) {            // older saves showed one of each species: keep that, up to the terrarium's space
         S.display = {}; let n = 0;
         Object.keys(CRITTERS).forEach(id => { if (S.bugbook[id] && n < TERRA_CAP) { S.display[id] = 1; n++; } });
       }
-      S.plots.forEach(p => Object.assign(p, Object.assign({ planted: S.day, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9 }, p)));
+      S.plots.forEach(p => Object.assign(p, Object.assign({ planted: S.day, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null, gh: false }, p)));
     }
   } catch (e) {}
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-  const unlocked = v => S.harvested >= v.unlock;
+  const unlocked = v => S.level >= v.level;
 
   // ================= WILD WEATHER DATA =================
   // A risk is forecast the morning before, so there's a day to buy protection.
@@ -422,6 +457,12 @@
     thrips: (cls = 'i') => svgI('<path d="M12 3c1.5 0 2 2 2 4v11c0 2-1 3-2 3s-2-1-2-3V7c0-2 .5-4 2-4z" fill="#d6ba6c"/><path d="M10 9l-5 2M14 9l5 2M10 13l-5 3M14 13l5 3" fill="none" stroke-width="1.3"/>', cls),
     fly: (cls = 'i') => svgI('<ellipse cx="7" cy="9" rx="5" ry="3" fill="#dfe8ee" transform="rotate(-25 7 9)"/><ellipse cx="17" cy="9" rx="5" ry="3" fill="#dfe8ee" transform="rotate(25 17 9)"/><ellipse cx="12" cy="14" rx="3.5" ry="5.5" fill="#4a4f55"/><circle cx="12" cy="8" r="2.4" fill="#8b2f2f"/>', cls),
     slug: (cls = 'i') => svgI('<path d="M3 18c0-4 5-6 10-6 3 0 5-3 7-3s2 3 0 5c-1 2-2 5-7 5H4c-1 0-1-1-1-1z" fill="#a07a55"/><path d="M17 9l-1-4M20 9l1-4" fill="none"/><circle cx="16" cy="5" r="1" fill="#3d302a"/><circle cx="21" cy="5" r="1" fill="#3d302a"/>', cls),
+    star: (cls = 'i') => svgI('<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="#f2cf6b"/>', cls),
+    scraps: (cls = 'i') => svgI('<path d="M4 16c2-5 5-8 9-9-1 4-3 8-9 9z" fill="#86b25c"/><circle cx="16" cy="15" r="3.5" fill="#d98c3a"/><path d="M9 20l3-5 3 5z" fill="#c9b27a"/>', cls),
+    compost: (cls = 'i') => svgI('<path d="M5 9h14l-1.5 11a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7z" fill="#c9a77a"/><path d="M6 9c1-3 4-5 6-5s5 2 6 5" fill="#4a3526"/>', cls),
+    gh: (cls = 'i') => svgI('<path d="M3 11l9-7 9 7v10H3z" fill="#dff3ee"/><path d="M12 4v17M3 15h18M7.5 8v13M16.5 8v13" fill="none" stroke-width="1.2"/><path d="M10 21v-4h4v4" fill="#6fae55"/>', cls),
+    whitefly: (cls = 'i') => svgI('<path d="M12 12C7 4 2 6 4 11s6 2 8 1zM12 12c5-8 10-6 8-1s-6 2-8 1z" fill="#f4f4ee"/><ellipse cx="12" cy="14" rx="2.2" ry="4.5" fill="#e6e0c8"/>', cls),
+    mite: (cls = 'i') => svgI('<ellipse cx="12" cy="13" rx="5.5" ry="6" fill="#d0443a"/><path d="M7 10l-4-2M7 13H2.5M7 16l-4 2M17 10l4-2M17 13h4.5M17 16l4 2" fill="none" stroke-width="1.4"/><circle cx="10" cy="11" r="1" fill="#fff"/><circle cx="14" cy="11" r="1" fill="#fff"/>', cls),
     jar: (cls = 'i') => svgI('<rect x="5" y="6" width="14" height="15" rx="3" fill="#dff1f4"/><rect x="4" y="3" width="16" height="3.5" rx="1" fill="#9c7650"/><path d="M5.5 18c2-1.5 4 0 6.5-1s4-1 6.5 0v1.5a2.5 2.5 0 0 1-2.5 2.5H8a2.5 2.5 0 0 1-2.5-2.5z" fill="#6f9e58"/>', cls),
     hand: (cls = 'i') => svgI('<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7c0 5-3 8-7 8-3 0-5-2-6-5l-1.5-3a1.5 1.5 0 0 1 2.6-1.5L8 14z" fill="#f3d6b8"/>', cls),
     net: (cls = 'i') => svgI('<path d="M3 21l7-7" stroke="#9c7650" stroke-width="2.8"/><ellipse cx="15" cy="9" rx="6.5" ry="6" fill="#fbf6ea"/><path d="M10 6l10 6M9.5 10l9-5M13 3.5l-1 11M17 3.5v11" fill="none" stroke-width="1"/>', cls),
@@ -663,15 +704,17 @@
 
   // ----- field -----
   const FIELD = new THREE.Vector3(-2.4, 0, .9);
+  const GH = new THREE.Vector3(-2.4, 0, -8.4);             // greenhouse, behind the field
   const SOIL_DRY = '#94694a', SOIL_WET = '#5c3f2d', OVERGROWN = '#86ad66';
   const clickables = [];
   const plotViews = [];
   const OFFS = [[-.38, -.38], [.38, -.38], [-.38, .38], [.38, .38]];
 
-  for (let i = 0; i < GRID * GRID; i++) {
-    const r = Math.floor(i / GRID), c = i % GRID;
+  for (let i = 0; i < PLOTS; i++) {
+    const r = Math.floor(i / GRID), c = i % GRID, j = i - 16;
     const g = new THREE.Group();
-    g.position.set(FIELD.x + (c - 1.5) * SPACING, 0, FIELD.z + (r - 1.5) * SPACING);
+    if (i < 16) g.position.set(FIELD.x + (c - 1.5) * SPACING, 0, FIELD.z + (r - 1.5) * SPACING);
+    else g.position.set(GH.x + ((j % 2) - .5) * SPACING, 0, GH.z + (Math.floor(j / 2) - .5) * SPACING);
     g.userData = { kind: 'plot', i };
     const soilMat = new THREE.MeshStandardMaterial({ color: SOIL_DRY, roughness: 1, flatShading: true });
     const soil = mesh(new THREE.BoxGeometry(1.62, .24, 1.62), soilMat, 0, .1, 0);
@@ -692,7 +735,7 @@
     }
     const rock = mesh(new THREE.DodecahedronGeometry(.2 + hash(i) * .12, 0), mat('#a39f96'), (hash(i + 5) - .5) * .8, .3, (hash(i + 9) - .5) * .8);
     deco.add(rock);
-    scene.add(g); clickables.push(g);
+    scene.add(g); if (i < 16) clickables.push(g);        // greenhouse beds become clickable once it's built
     plotViews.push({ g, soil, soilMat, ridges, holder, deco });
   }
 
@@ -803,7 +846,7 @@
   cat.userData = { kind: 'cat' }; scene.add(cat); clickables.push(cat);
 
   // ----- trees, flowers, path -----
-  const blocked = [[barn.position.x, barn.position.z, 3.6], [stall.position.x, stall.position.z, 2.6], [FIELD.x, FIELD.z, 5.2]];
+  const blocked = [[barn.position.x, barn.position.z, 3.6], [stall.position.x, stall.position.z, 2.6], [FIELD.x, FIELD.z, 5.2], [GH.x, GH.z, 3.9], [7.9, .9, 1], [.4, 7.4, 1.2]];
   const isFree = (x, z, pad = 0) => blocked.every(([bx, bz, r]) => Math.hypot(x - bx, z - bz) > r + pad);
   const trees = [];
   for (let k = 0; k < 16; k++) {
@@ -926,7 +969,7 @@
     const l = sickLevel(p.sick);
     return p.pest ? l : Math.max(0, l - (p.clearedN || 0) * 2);
   }
-  function resetBed(p) { Object.assign(p, { stage: -1, watered: false, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9 }); }
+  function resetBed(p) { Object.assign(p, { stage: -1, watered: false, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, qual: 2, ripeN: 0 }); }
 
   // ================= GARLIC MODELS =================
   const leafFade = '#a9ad55';
@@ -945,7 +988,7 @@
     if (s < .5) return 0;
     return Math.min(3, 1 + Math.floor((s - .5) / (n - .5) * 3));
   }
-  function makeGarlic(stage, seed, v, look) {
+  function makeGarlic(stage, seed, v, look, over) {
     const g = new THREE.Group(), skin = mat(v.skin), stripe = mat(v.stripe);
     if (look === 4) {   // withered: flat brown leaves and a shrivelled bulb
       for (let k = 0; k < 4; k++) {
@@ -961,12 +1004,12 @@
       return g;
     }
     const h = [0, .28, .55, .85, .8][stage] * (1 - look * .12), n = [0, 2, 4, 5, 5][stage];
-    const lm = mat(leafColor(stage === 4 ? leafFade : v.leaf, look));
+    const lm = mat(over ? '#9a8448' : leafColor(stage === 4 ? leafFade : v.leaf, look));
     for (let k = 0; k < n; k++) {
       const len = h * (.75 + hash(seed + k) * .35);
       const geo = new THREE.BoxGeometry(.07, len, .014); geo.translate(0, len / 2, 0);
       const leaf = mesh(geo, lm);
-      const a = (k / n) * Math.PI * 2 + hash(seed) * 3, tilt = (stage === 4 ? .75 : .18 + stage * .07) + look * .28;
+      const a = (k / n) * Math.PI * 2 + hash(seed) * 3, tilt = (stage === 4 ? .75 : .18 + stage * .07) + look * .28 + (over ? .45 : 0);
       leaf.rotation.set(0, a, 0); leaf.rotateX(tilt * (k % 2 ? 1 : .6));
       for (let s2 = 0; s2 < look * 2; s2++) {       // brown blotches on sick leaves
         const sp = mesh(new THREE.BoxGeometry(.04, .035, .02), spotMat, (hash(seed + k * 7 + s2) - .5) * .03, len * (.25 + hash(seed + k * 3 + s2) * .65), 0);
@@ -983,23 +1026,33 @@
       for (let k = 0; k < 3; k++) {
         const st = mesh(new THREE.SphereGeometry(.183, 10, 7, k * 2.1, .3), stripe, 0, .02, 0); st.scale.y = .8; g.add(st);
       }
+      if (over) for (let k = 0; k < 4; k++) {        // left too long: the bulb splits and cloves push apart
+        const c = mesh(new THREE.SphereGeometry(.08, 7, 5), skin, Math.cos(k * 1.57 + .4) * .15, .02, Math.sin(k * 1.57 + .4) * .15); c.scale.set(.8, 1, .8); g.add(c);
+      }
     }
     return g;
   }
 
+  const SOIL_POOR = new THREE.Color('#bda684'), SOIL_RICH = new THREE.Color('#7a5034'), FROST = new THREE.Color('#e3ebee'), soilTmp = new THREE.Color();
+  function soilColor(p) {
+    soilTmp.copy(SOIL_POOR).lerp(SOIL_RICH, (p.soil ?? 80) / 100);
+    if (p.watered) soilTmp.multiplyScalar(.62);
+    if (!p.gh && seasonInfo().season === 'Winter') soilTmp.lerp(FROST, .5);
+    return soilTmp;
+  }
   // anim: 'plant' drops cloves in, 'grow' stretches the plants up to their new size
   function refreshPlot(i, anim) {
     const p = S.plots[i], v = plotViews[i], vr = V[p.v];
     v.deco.visible = p.locked;
     v.ridges.visible = !p.locked && p.stage < 0;
-    v.soilMat.color.set(p.locked ? OVERGROWN : p.burnt ? '#3a2f2a' : p.watered ? SOIL_WET : SOIL_DRY);
+    v.soilMat.color.set(p.locked ? OVERGROWN : p.burnt ? '#3a2f2a' : soilColor(p));
     while (v.holder.children.length) v.holder.remove(v.holder.children[0]);
     if (p.locked || p.stage < 0) return;
     const vs = visStage(p), look = lookLevel(p);
     const size = vr.size * (vs >= 1 && vs <= 3 ? .7 + .3 * p.stage / vr.nights : 1);
     if (inspecting === i) setTimeout(() => bugs.forEach((b, k) => { if (b.userData.type === 'aphid') placeBug(b, k, bugs.length); }));
     OFFS.forEach(([ox, oz], k) => {
-      const m = makeGarlic(vs, i * 10 + k, vr, look);
+      const m = makeGarlic(vs, i * 10 + k, vr, look, p.ripeN >= 2);
       m.position.set(ox, 0, oz); m.rotation.y = hash(i * 4 + k) * 6; m.scale.setScalar(size);
       v.holder.add(m);
       if (anim === 'plant') {
@@ -1057,6 +1110,7 @@
     if (S.forecast && !S.upgrades[EVENTS[S.forecast].up]) return `${EVENTS[S.forecast].warn} Build a ${UPGRADES[EVENTS[S.forecast].up].name.toLowerCase()} at the barn.`;
     if (!S.tool) return 'Pick a garlic to plant, or choose Water, Harvest or Inspect.';
     if (S.tool === 'plant') return S.cloves[S.seed] >= PER_BED ? `Tap an empty bed to plant ${V[S.seed].name} (${PER_BED} cloves).` : `Out of ${V[S.seed].name} cloves. Buy more at the market stall.`;
+    if (S.tool === 'compost') return `Tap a bed to spread compost and enrich its soil (${S.compost} left).`;
     if (S.tool === 'water') return 'Tap beds with pale, dry soil to water them.';
     if (S.tool === 'harvest') return 'Ready garlic has yellowing, drooping leaves and a bulb peeking out. Tap to pull it up.';
     return 'Tap a bed for a close look. Bugs hide until you check.';
@@ -1075,7 +1129,9 @@
     $('#day').textContent = `Day ${s.day}` + (s.year > 1 ? `, Year ${s.year}` : '');
     const f = S.forecast && EVENTS[S.forecast];
     $('#weather').innerHTML = f ? (S.upgrades[f.up] ? `${ICON[S.forecast]()} ${f.name} risk <span class="done">(safe)</span>` : `<span class="warn">${ICON[S.forecast]()} ${f.name} risk</span>`) : (S.rain ? 'Rainy' : 'Sunny');
-    $('#coins').textContent = S.coins; $('#cloves').textContent = sum(S.cloves); $('#bulbs').textContent = sum(S.bulbs);
+    $('#coins').textContent = S.coins; $('#cloves').textContent = sum(S.cloves); $('#bulbs').textContent = bulbTotal();
+    $('#lv').textContent = 'Lv ' + S.level; $('#xpfill').style.width = Math.min(100, S.xp / xpNeed(S.level) * 100) + '%';
+    $('#xptxt').textContent = `${S.xp}/${xpNeed(S.level)} XP`; $('#compostCt').textContent = S.compost;
     $('#hint').textContent = nextStep();
     renderSeeds();
     document.querySelectorAll('.act.tool').forEach(b => b.setAttribute('aria-pressed', S.tool === b.dataset.tool));
@@ -1084,7 +1140,7 @@
   $('#seeds').addEventListener('click', e => {
     const b = e.target.closest('[data-seed]'); if (!b) return;
     const v = V[b.dataset.seed];
-    if (!unlocked(v)) return hint(`${v.name} unlocks after ${v.unlock} harvested bulbs (you have ${S.harvested}).`);
+    if (!unlocked(v)) return hint(`${v.name} unlocks at farm level ${v.level}.`);
     if (S.tool === 'plant' && S.seed === v.id) return setTool('plant');     // tap again to put the seeds away
     S.seed = v.id; setTool('plant', true);
     if (S.cloves[v.id] < PER_BED) toast(`Out of ${v.name} cloves. Buy some at the market stall.`);
@@ -1109,27 +1165,27 @@
   const facts = v => `${ICON.moon()} ${v.nights} nights · ${ICON.coin()} ${v.sell} per bulb`;
 
   const marketHTML = () => {
-    const owned = VARIETIES.filter(v => S.bulbs[v.id] > 0);
-    const sellRows = owned.length ? owned.map(v => `
-      <div class="row">${ICON.bulb(v, 'i lg')}<div class="what"><b>${v.name} ×${S.bulbs[v.id]}</b><small>${ICON.coin()} ${bulbPrice(v)} each${S.bugbook.golden ? ' (golden beetle bonus)' : ''}</small></div>
-        <div class="acts"><button class="btn" data-act="sell" data-arg="${v.id}">Sell 1</button><button class="btn primary" data-act="sellAll" data-arg="${v.id}">Sell all · ${bulbPrice(v) * S.bulbs[v.id]}</button></div></div>`).join('')
+    const lots = []; VARIETIES.forEach(v => [3, 2, 1].forEach(q => { if (S.bulbs[v.id][q] > 0) lots.push([v, q]); }));
+    const sellRows = lots.length ? lots.map(([v, q]) => `
+      <div class="row">${ICON.bulb(v, 'i lg')}<div class="what"><b>${v.name} <span class="stars">${starTxt(q)}</span> \u00d7${S.bulbs[v.id][q]}</b><small>${ICON.coin()} ${bulbPrice(v, q)} each${S.bugbook.golden ? ' (golden beetle bonus)' : ''}</small></div>
+        <div class="acts"><button class="btn" data-act="sell" data-arg="${v.id}:${q}">Sell 1</button><button class="btn primary" data-act="sellAll" data-arg="${v.id}:${q}">Sell all \u00b7 ${bulbPrice(v, q) * S.bulbs[v.id][q]}</button></div></div>`).join('')
       : `<div class="row"><div class="what"><small>No bulbs to sell yet. Harvest some garlic first.</small></div></div>`;
     const buyRows = VARIETIES.map(v => unlocked(v) ? `
       <div class="row">${ICON.clove(v, 'i lg')}<div class="what"><b>${v.name} cloves ×${PRICE.packSize}</b><small>${facts(v)}</small></div>
         <div class="acts"><button class="btn primary" data-act="buy" data-arg="${v.id}" ${S.coins < v.pack ? 'disabled' : ''}>${ICON.coin()} ${v.pack}</button></div></div>`
-      : `<div class="row">${ICON.lock('i lg')}<div class="what"><b>${v.name}</b><small>Unlocks after ${v.unlock} harvested bulbs · ${S.harvested}/${v.unlock}</small></div></div>`).join('');
+      : `<div class="row">${ICON.lock('i lg')}<div class="what"><b>${v.name}</b><small>Unlocks at farm level ${v.level}</small></div></div>`).join('');
     return `<h2>Market stall</h2>${coinChip()}<h3 class="sub">Sell</h3>${sellRows}<h3 class="sub">Seed cloves</h3>${buyRows}`;
   };
   const barnHTML = () => {
-    const owned = VARIETIES.filter(v => S.bulbs[v.id] > 0);
+    const owned = VARIETIES.filter(v => bulbN(v.id) > 0);
     return `<h2>The barn</h2>${coinChip()}<h3 class="sub">Seed saving</h3><p>Crack a bulb to save your own seed: 1 bulb gives ${PRICE.crackYield} cloves.</p>` +
       (owned.length ? owned.map(v => `
-      <div class="row">${ICON.bulb(v, 'i lg')}<div class="what"><b>${v.name} ×${S.bulbs[v.id]}</b><small>→ ${ICON.clove(v)} ×${PRICE.crackYield}</small></div>
+      <div class="row">${ICON.bulb(v, 'i lg')}<div class="what"><b>${v.name} \u00d7${bulbN(v.id)}</b><small>\u2192 lowest-quality bulb first \u00b7 ${ICON.clove(v)} ×${PRICE.crackYield}</small></div>
         <div class="acts"><button class="btn primary" data-act="crack" data-arg="${v.id}">Crack 1</button></div></div>`).join('')
       : `<div class="row"><div class="what"><small>No bulbs in the barn yet.</small></div></div>`) +
       `<h3 class="sub">Protect the farm</h3>` + Object.entries(UPGRADES).map(([id, u]) => `
       <div class="row">${ICON[id]('i lg')}<div class="what"><b>${u.name}</b><small>${ICON[u.stops]()} ${u.note}</small></div>
-        <div class="acts">${S.upgrades[id] ? '<span class="done">Built</span>' : `<button class="btn primary" data-act="upgrade" data-arg="${id}" ${S.coins < u.price ? 'disabled' : ''}>${ICON.coin()} ${u.price}</button>`}</div></div>`).join('');
+        <div class="acts">${S.upgrades[id] ? '<span class="done">Built</span>' : `<button class="btn primary" data-act="upgrade" data-arg="${id}" ${S.coins < u.price ? 'disabled' : ''}>${ICON.coin()} ${u.price}</button>`}</div></div>`).join('') + buildingsHTML();
   };
   const clearHTML = i => `<h2>An overgrown bed</h2><p>Weeds and a stubborn rock. Clear it and it’s ready to plant.</p>${coinChip()}
     <div class="row">${ICON.coin('i lg')}<div class="what"><b>Clear this bed</b><small>${S.coins < PRICE.clear ? `You need ${PRICE.clear - S.coins} more coins` : PRICE.clear + ' coins'}</small></div>
@@ -1141,6 +1197,11 @@
     <li>Garlic grows a full step each watered night, and a little (0.4) on dry nights. Rain waters everything.</li>
     <li><b>Bugs hide.</b> Inspect beds to find and squish them. A bed with pests can\u2019t be harvested. Left alone they make the garlic sick (spotted, yellow), then very sick (brown, drooping), and finally it withers. Sick garlic grows slower and gives fewer bulbs.</li>
     <li><b>Rare critters</b> sometimes visit a bed while you inspect it. Switch to the net to catch them for the <b>terrarium</b> by the barn.</li>
+    <li><b>Level up</b> by harvesting, clearing pests, catching critters and filling orders. Levels unlock garlic and buildings.</li>
+    <li><b>Order board</b> (by the path): deliver what villagers ask for before the due day.</li>
+    <li><b>Seasons:</b> autumn planting makes the best bulbs, winter frost stops outdoor growth, and in summer dry beds don\u2019t grow at all. The <b>greenhouse</b> grows all year.</li>
+    <li><b>Quality stars:</b> water on time, keep pests away, keep the soil rich, and harvest soon after it ripens. Ripe garlic left too long splits and loses stars.</li>
+    <li><b>Soil</b> tires with every harvest, and more if you grow the same garlic twice in a row. Rest beds or add compost from the compost bin.</li>
     <li>The <b>handbook</b> (book button) shows every garlic’s stages and the pests that attack it.</li>
     <li><b>Wild weather</b> is forecast a day ahead. Build protection at the barn.</li>
     <li><b>Camera:</b> drag to move, right-drag (or Shift+drag) to turn, scroll to zoom. On touch: one finger moves, two fingers pinch and twist. Keys: WASD move, Q/E turn, Z/X zoom, F whole island, R reset, 1 to 5 pick a garlic.</li></ul>
@@ -1168,20 +1229,20 @@
     const tabs = `<div class="tabs" role="tablist">${[['garlic', 'Garlic'], ['pests', 'Pests'], ['critters', 'Critters']].map(([id, l]) =>
       `<button class="tab" role="tab" aria-selected="${hbTab === id}" data-act="hb" data-arg="${id}">${l}</button>`).join('')}</div>`;
     let body;
-    if (hbTab === 'garlic') body = VARIETIES.map(v => `<article class="entry">
+    if (hbTab === 'garlic') body = GROW_NOTE + VARIETIES.map(v => `<article class="entry">
         <header>${ICON.bulb(v, 'i xl')}<div><h3>${v.name}${unlocked(v) ? '' : ` ${ICON.lock()}`}</h3><small>${v.note}</small></div></header>
         <div class="stages">${[0, 1, 2, 3, 4].map(st => `<figure>${stageSVG(v, st)}<figcaption>${STAGE_NAMES[st]}</figcaption></figure>`).join('')}<figure class="sick">${stageSVG(v, 3, true)}<figcaption>Sick</figcaption></figure></div>
         <dl class="facts">
           <div><dt>Grows in</dt><dd>${ICON.moon()} ${v.nights} watered nights</dd></div>
           <div><dt>Seed pack</dt><dd>${ICON.coin()} ${v.pack} for ${PRICE.packSize} cloves</dd></div>
           <div><dt>Sells for</dt><dd>${ICON.coin()} ${v.sell} a bulb</dd></div>
-          <div><dt>Unlock</dt><dd>${!v.unlock ? 'From the start' : unlocked(v) ? 'Unlocked' : `Harvest ${v.unlock} bulbs (${S.harvested}/${v.unlock})`}</dd></div>
+          <div><dt>Unlock</dt><dd>${v.level <= 1 ? 'From the start' : unlocked(v) ? 'Unlocked' : `Reach farm level ${v.level}`}</dd></div>
         </dl>
         <div class="pline"><span class="lbl">Pests</span>${v.pests.map(x => `<span class="pchip">${ICON[x]()} ${PESTS[x].name}</span>`).join('')}<small>Risk: ${riskWord(v.risk)}</small></div>
       </article>`).join('');
     else if (hbTab === 'pests') body = `<p class="note">Pests are invisible from outside. After about 2 nights the garlic looks <b>sick</b> (spotted, yellowing). Then it turns <b>very sick</b> (brown, drooping) and gets worse faster every night until it <b>withers</b>. Sick garlic grows slower and gives fewer bulbs. Squish every bug to stop it. The leaves perk up in 1–2 nights, but growth stays slow until it’s fully cured.</p>` +
       Object.entries(PESTS).map(([id, P]) => `<article class="entry">
-        <header>${ICON[id]('i xl')}<div><h3>${P.name}</h3><small>Attacks ${VARIETIES.filter(v => v.pests.includes(id)).map(v => v.name).join(', ')}</small></div></header>
+        <header>${ICON[id]('i xl')}<div><h3>${P.name}</h3><small>${P.indoor ? 'Greenhouse only \u00b7 attacks any garlic indoors' : 'Attacks ' + VARIETIES.filter(v => v.pests.includes(id)).map(v => v.name).join(', ')}</small></div></header>
         <dl class="facts one"><div><dt>Where to look</dt><dd>${P.where}</dd></div><div><dt>Damage signs</dt><dd>${P.signs}</dd></div><div><dt>How to kill</dt><dd>${P.how}</dd></div></dl>
       </article>`).join('');
     else body = `<p class="note">Rare critters sometimes visit a bed while you inspect it. Switch to the <b>net</b> and tap them before they leave. Swatting scares them off. Everything you catch lives in the terrarium by the barn, and some give your farm a bonus.</p><div class="crit-grid">` +
@@ -1193,19 +1254,21 @@
 
   const actions = {
     hb(tab) { hbTab = tab; sfx.tap(); },
-    sell(id) { sellN(id, Math.min(1, S.bulbs[id])); },
-    sellAll(id) { sellN(id, S.bulbs[id]); },
+    sell(a) { const [id, q] = a.split(':'); if (V[id]) sellN(id, Math.min(1, S.bulbs[id][+q]), +q); },
+    sellAll(a) { const [id, q] = a.split(':'); if (V[id]) sellN(id, S.bulbs[id][+q], +q); },
+    deliver(id) { deliver(id); },
+    build(id) { if (BUILDINGS[id]) build(id); },
     buy(id) {
       const v = V[id]; if (S.coins < v.pack) return;
       S.coins -= v.pack; S.cloves[id] += PRICE.packSize; S.seed = id; S.tool = 'plant'; sfx.coin();
     },
     crack(id) {
-      if (S.bulbs[id] < 1) return; S.bulbs[id]--; S.cloves[id] += PRICE.crackYield; sfx.crack();
+      if (bulbN(id) < 1) return; takeBulbs(id, 1); S.cloves[id] += PRICE.crackYield; sfx.crack();
       burst(barn.position.clone().add(new THREE.Vector3(0, 1.5, 0)), V[id].skin, 12);
     },
     clear(arg) {
       const i = +arg; if (S.coins < PRICE.clear || !S.plots[i].locked) return;
-      S.coins -= PRICE.clear; S.plots[i].locked = false; refreshPlot(i); sfx.pop();
+      S.coins -= PRICE.clear; S.plots[i].locked = false; S.scraps += 3; refreshPlot(i); sfx.pop(); gainXP(8);
       burst(plotViews[i].g.position.clone().add(new THREE.Vector3(0, .4, 0)), '#86ad66', 18);
       closePanel(); toast('Bed cleared. Ready for cloves.');
     },
@@ -1217,12 +1280,12 @@
     sound() { S.sound = !S.sound; if (S.sound) sfx.tap(); },
     reset() {
       if (!resetArmed) { resetArmed = true; setTimeout(() => { resetArmed = false; renderPanel(); }, 4000); return; }
-      resetArmed = false; S = freshState(); S.plots.forEach((_, i) => refreshPlot(i)); showUpgrades(); buildTerrarium(); closePanel(); toast('A fresh start. Welcome to the farm.');
+      resetArmed = false; S = freshState(); S.plots.forEach((_, i) => refreshPlot(i)); showUpgrades(); buildTerrarium(); showBuildings(); refreshOrders(false); closePanel(); toast('A fresh start. Welcome to the farm.');
     }
   };
-  function sellN(id, n) {
+  function sellN(id, n, q = 2) {
     if (!n) return;
-    const v = V[id], each = bulbPrice(v); S.bulbs[id] -= n; S.coins += n * each; sfx.coin();
+    const v = V[id], each = bulbPrice(v, q); S.bulbs[id][q] -= n; S.coins += n * each; sfx.coin();
     floatText(stall.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `${ICON.coin()} +${n * each}`);
   }
 
@@ -1242,16 +1305,23 @@
     if (early) n = Math.min(n, Math.floor(PER_BED * Math.pow(p.stage / V[p.v].nights, 2)));
     return n;
   }
+  // quality: care while growing, soil, sickness, and harvesting on time (split bulbs lose stars)
+  function bulbStars(p, early) {
+    if (early) return 1;
+    let q = (p.qual ?? 2) + ((p.soil ?? 80) - 60) / 80 - sickLevel(p.sick) * .5;
+    const r = p.ripeN || 0; q += r === 0 ? .3 : r === 1 ? 0 : -(r - 1) * .6;
+    return Math.max(1, Math.min(3, Math.round(q)));
+  }
   function harvest(i, early) {
     const p = S.plots[i], vr = V[p.v];
-    const n = harvestYield(p, early);
-    S.bulbs[p.v] += n; S.harvested += n;
-    const newly = VARIETIES.filter(x => x.unlock > S.harvested - n && x.unlock <= S.harvested);
-    sfx.pop(); floatText(bedTop(i), n ? `${ICON.bulb(vr)} +${n}` : 'Too small…');
+    const n = harvestYield(p, early), q = bulbStars(p, early);
+    S.bulbs[p.v][q] += n; S.harvested += n;
+    p.soil = Math.max(5, (p.soil ?? 80) - (p.lastV === p.v ? 25 : 12)); p.lastV = p.v; S.scraps += 1;
+    sfx.pop(); floatText(bedTop(i), n ? `${ICON.bulb(vr)} +${n} <span class="stars">${'\u2605'.repeat(q)}</span>` : 'Too small\u2026');
+    if (n) setTimeout(() => gainXP(n * (1 + q), bedTop(i).add(new THREE.Vector3(0, .7, 0))), 350);
     burst(bedTop(i), vr.skin, 10, { size: .05 }); burst(bedTop(i), '#a3c46a', 8, { size: .04 });
     pullUp(i); resetBed(p); refreshPlot(i); save(); updateHUD();
     if (n < PER_BED && !early && n) setTimeout(() => toast(`Only ${n} bulb${n > 1 ? 's' : ''}. Sickness shrank this harvest.`), 700);
-    newly.forEach(x => setTimeout(() => { toast(`New garlic unlocked: ${x.name}! Find its cloves at the market.`); sfx.morning(); }, 900));
     if (S.harvested && S.harvested === n) setTimeout(() => toast('Your first harvest! Sell it at the stall, or crack a bulb in the barn.'), 900);
   }
   let earlyTap = null;
@@ -1270,18 +1340,26 @@
       }
       const v = V[S.seed];
       S.cloves[v.id] -= PER_BED; resetBed(p);
-      Object.assign(p, { v: v.id, stage: 0, watered: S.rain, burnt: false, planted: S.day });
+      const season = seasonInfo().season;
+      Object.assign(p, { v: v.id, stage: 0, watered: S.rain && !p.gh, burnt: false, planted: S.day, ripeN: 0,
+        qual: 2 + (p.gh ? 0 : ({ Autumn: .5, Summer: -.3 }[season] || 0)) });     // autumn planting makes the best bulbs
+      if (!p.gh && season === 'Winter') setTimeout(() => toast('It\u2019s frosty: outdoor garlic won\u2019t grow until spring.'), 700);
       sfx.plant(); floatText(top, `${ICON.clove(v)} −${PER_BED}`);
       refreshPlot(i, 'plant');
     } else if (S.tool === 'water') {
       if (p.stage < 0) return hint('Nothing is planted here.');
       if (p.dead) return hint('These plants have withered. Water won’t bring them back.');
-      if (p.watered) return hint(S.rain ? 'The rain already watered this bed.' : 'Already watered today.');
+      if (p.watered) return hint(S.rain && !p.gh ? 'The rain already watered this bed.' : 'Already watered today.');
       p.watered = true; sfx.water(); splash(i); refreshPlot(i);
+    } else if (S.tool === 'compost') {
+      if (S.compost < 1) return hint('No compost yet. Scraps in the bin rot into compost overnight.');
+      if ((p.soil ?? 80) >= 98) return hint('This soil is already rich.');
+      S.compost--; p.soil = Math.min(100, (p.soil ?? 80) + 35); sfx.plant();
+      burst(top, '#4a3526', 16, { up: 1.4 }); floatText(top, `Soil: ${soilWord(p.soil)}`); refreshPlot(i);
     } else {
       if (p.stage < 0) return hint('Nothing to harvest here.');
       if (p.pest && !p.dead) return hint('Something is crawling on these plants. Inspect the bed and clear the pests before harvesting.');
-      if (p.dead) { sfx.pop(); pullUp(i); resetBed(p); refreshPlot(i); toast('You pull up the withered plants. The bed is ready again.'); }
+      if (p.dead) { sfx.pop(); pullUp(i); resetBed(p); S.scraps += 2; refreshPlot(i); toast('You pull up the withered plants. The bed is ready again.'); }
       else if (isReady(p) || earlyTap === i) { earlyTap = null; harvest(i, !isReady(p)); return; }
       else {
         earlyTap = i; setTimeout(() => { if (earlyTap === i) earlyTap = null; }, 3000);
@@ -1378,17 +1456,18 @@
   // ----- pests -----
   function makeBug(type) {
     const g = new THREE.Group(), P = PESTS[type], body = new THREE.Group();
-    const d = { type, hp: P.hp, ph: Math.random() * 6, wings: [], body };
-    const shrink = new THREE.Group(); shrink.scale.setScalar(1 / 3); shrink.add(body); g.add(shrink);
-    if (type === 'aphid') {
-      const b = tm(S3(.045), '#9ad35a'); b.scale.set(1, .85, 1.2); body.add(b);
+    const kind = P.like || type;
+    const d = { type, kind, hp: P.hp, ph: Math.random() * 6, wings: [], body };
+    const shrink = new THREE.Group(); shrink.scale.setScalar((P.scale || 1) / 3); shrink.add(body); g.add(shrink);
+    if (kind === 'aphid') {
+      const b = tm(S3(.045), type === 'mite' ? P.col : '#9ad35a'); b.scale.set(1, .85, 1.2); body.add(b);
       body.add(tm(S3(.012, 6, 5), '#c7ec8e', 0, .03, -.01, 0));                         // shiny highlight blob
-      const head = tm(S3(.026), '#86c24f', 0, .005, .055); body.add(head);
+      const head = tm(S3(.026), type === 'mite' ? '#a8322b' : '#86c24f', 0, .005, .055); body.add(head);
       addEyes(head, d, .011, .008, .018, .008);
       for (const s of [-1, 1]) { const c = tm(new THREE.CylinderGeometry(.005, .007, .03, 5), '#6fa83e', s * .018, .03, -.045); c.rotation.x = -.8; body.add(c); }
       addLegs(body, d, 3, .04, '#6fa83e', .05, -.01);
       addAntennae(head, d, .05, '#6fa83e', .015, .012);
-    } else if (type === 'thrips') {
+    } else if (kind === 'thrips') {
       const tan = '#d6ba6c', dark = '#8a6a33';
       const abd = tm(S3(.022), tan, 0, 0, -.05); abd.scale.set(.9, .8, 2.6); body.add(abd);
       for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.019, .004, 5, 12), toon(dark)); r.position.z = -.03 - k * .022; body.add(r); }
@@ -1398,8 +1477,8 @@
       for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(.11, .04), thripsWingMat); w.rotation.set(-Math.PI / 2, 0, Math.PI / 2 + s * .12); w.position.set(s * .008, .022, -.04); body.add(w); }
       addLegs(body, d, 3, .035, dark, .035, -.005, .004);
       addAntennae(head, d, .04, dark, .01, .012);
-    } else if (type === 'fly') {
-      const grey = '#565c63';
+    } else if (kind === 'fly') {
+      const grey = type === 'whitefly' ? '#f4f4ee' : '#565c63';
       const b = tm(S3(.05), grey); b.scale.set(.95, .9, 1.25); body.add(b);
       for (const z of [-.02, -.045]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.043, .006, 5, 14), toon('#8d949b')); r.position.z = z; r.scale.setScalar(z < -.03 ? .8 : 1); body.add(r); }
       const head = tm(S3(.032), '#3d4146', 0, .01, .06); body.add(head);
@@ -1427,7 +1506,7 @@
       }
       d.trailT = 0;
     }
-    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(type === 'slug' ? .8 : type === 'aphid' ? .45 : .6); g.add(hit);
+    const hit = new THREE.Mesh(hitGeo, hitMat); hit.scale.setScalar(kind === 'slug' ? .8 : kind === 'aphid' ? .45 : .6); g.add(hit);
     g.userData = d;
     return g;
   }
@@ -1451,7 +1530,7 @@
   const leafOf = m => m.isMesh && m.geometry.type === 'BoxGeometry' && m.geometry.parameters.width === .07;
   function placeBug(b, k, total) {
     const d = b.userData, p = S.plots[inspecting], v = plotViews[inspecting];
-    if (d.type === 'aphid') {
+    if (d.kind === 'aphid') {
       // sit on the surface of a leaf, facing out from it
       v.g.updateMatrixWorld(true);
       const plant = v.holder.children[k % 2 ? 1 : 2] || v.holder.children[0];
@@ -1469,10 +1548,10 @@
         const [cx, cz] = OFFS[k % 4], a = Math.random() * 6.28;
         b.scale.setScalar(1); b.position.set(cx + Math.cos(a) * .16, .23, cz + Math.sin(a) * .16); b.rotation.set(0, a, 0);
       }
-    } else if (d.type === 'thrips') {
+    } else if (d.kind === 'thrips') {
       const [x, z] = soilSpot(); b.position.set(x, .232, z);
       d.tx = x; d.tz = z; d.hidden = Math.random() < .5; d.timer = Math.random() * 1.5; b.visible = !d.hidden;
-    } else if (d.type === 'fly') {
+    } else if (d.kind === 'fly') {
       // leafy zone around each plant: a column the fly's route must stay out of
       const vs = p.stage >= 0 && !p.dead ? visStage(p) : 0, h = [0, .28, .55, .85, .8][vs] * V[p.v].size;
       d.reach = .1 + h * .55; d.top = .27 + h + .06; d.hover = 0;
@@ -1484,11 +1563,11 @@
     bugs.forEach(b => {
       const d = b.userData;
       animFace(d, t, dt);
-      if (d.type === 'aphid') {
+      if (d.kind === 'aphid') {
         d.body.rotation.y = Math.sin(t * 2.5 + d.ph) * .25;
         d.body.scale.set(1 + Math.sin(t * 4 + d.ph) * .04, 1 - Math.sin(t * 4 + d.ph) * .04, 1);
         animLegs(d, t, 6, .25);
-      } else if (d.type === 'thrips') {
+      } else if (d.kind === 'thrips') {
         d.timer -= dt;
         if (d.timer <= 0) {          // dart out from behind a plant, then hide again
           d.hidden = !d.hidden; b.visible = !d.hidden;
@@ -1506,7 +1585,7 @@
             d.body.rotation.y = Math.sin(t * 30) * .12; animLegs(d, t, 40, .7);
           } else animLegs(d, t, 0, 0);
         }
-      } else if (d.type === 'fly') {
+      } else if (d.kind === 'fly') {
         d.hover -= dt;
         if (d.hover < -2 - Math.random() * 3) d.hover = .5 + Math.random() * .7;
         const dir = d.tgt.clone().sub(b.position), dist = dir.length();
@@ -1556,7 +1635,7 @@
     b.parent.remove(b); bugs.splice(bugs.indexOf(b), 1);
     const p = S.plots[inspecting]; p.pestN = bugs.length;
     if (!bugs.length) {
-      p.pest = null; p.clearedN = 0;
+      p.pest = null; p.clearedN = 0; gainXP(5);
       sfx.morning(); toast(p.sick >= 2 ? 'All clear! The garlic will recover, but it needs a few nights to fully cure.' : 'All clear! You caught them early.');
     }
     renderInspect(); save();
@@ -1575,16 +1654,17 @@
     if (inspecting === 'terra') return renderTerra();
     const i = inspecting, p = S.plots[i], el = $('#inspect'); el.hidden = false;
     const done = `<button class="btn primary" data-ins="done">Done</button>`;
-    if (p.stage < 0) { el.innerHTML = `<header><div class="t"><b>Empty bed</b><small>Nothing planted here yet.</small></div>${done}</header>`; return; }
+    if (p.stage < 0) { el.innerHTML = `<header><div class="t"><b>Empty bed</b><small>Nothing planted here yet \u00b7 Soil: ${soilWord(p.soil ?? 80)}</small></div>${done}</header>`; return; }
     const v = V[p.v], ago = S.day - p.planted, look = lookLevel(p);
     const health = p.dead ? 'Withered' : bugs.length ? HEALTH_NAME[look] : p.sick > 0 ? (look ? HEALTH_NAME[look] : 'Recovering') : 'Healthy';
     const tone = p.dead || look >= 2 ? 'bad' : look === 1 || bugs.length || p.sick > 0 ? 'meh' : 'good';
-    el.innerHTML = `<header>${ICON.bulb(v, 'i lg')}<div class="t"><b>${v.name}</b><small>Bed ${i + 1}</small></div>${done}</header>
+    el.innerHTML = `<header>${ICON.bulb(v, 'i lg')}<div class="t"><b>${v.name}</b><small>${p.gh ? 'Greenhouse bed ' + (i - 15) : 'Bed ' + (i + 1)}</small></div>${done}</header>
       <dl class="stat">
         <div><dt>Planted</dt><dd>${ago === 0 ? 'Today' : `${ago} day${ago > 1 ? 's' : ''} ago`}<small>${dayLabel(p.planted)}</small></dd></div>
         <div><dt>Watered today</dt><dd>${p.watered ? 'Yes' : 'No'}${!p.watered && !p.dead ? ' <button class="btn mini" data-ins="water">Water</button>' : ''}</dd></div>
         <div><dt>Health</dt><dd><span class="pill ${tone}">${health}</span></dd></div>
         <div><dt>Bugs</dt><dd>${bugs.length ? `${ICON[p.pest]()} ${PESTS[p.pest].name} ×${bugs.length}` : 'None found'}</dd></div>
+        <div><dt>Soil</dt><dd><span class="soilbar"><i style="width:${p.soil ?? 80}%"></i></span>${soilWord(p.soil ?? 80)}</dd></div>
       </dl>
       <div class="modes" role="group" aria-label="Hand tool">
         <button class="mode" data-ins="swat" aria-pressed="${insMode === 'swat'}">${ICON.hand()} Swat pests</button>
@@ -1621,7 +1701,6 @@
     }
     renderInspect();
     rollCritter(i);
-    upModels.nets.visible = false;                 // the hail net would block the close-up
   }
   function exitInspect() {
     if (inspecting === null) return;
@@ -1919,7 +1998,7 @@
     tween(.45, k => c.scale.setScalar(Math.max(.01, 1 - k)), () => c.parent && c.parent.remove(c));
     burst(wp, '#fff2a8', 14, { up: 1.4, size: .035, life: .9 });
     const first = !S.bugbook[d.id];
-    S.bugbook[d.id] = (S.bugbook[d.id] || 0) + 1;
+    S.bugbook[d.id] = (S.bugbook[d.id] || 0) + 1; gainXP(10 + C.rarity * 5);
     const toTerra = shownTotal() < TERRA_CAP;
     if (toTerra) S.display[d.id] = shown(d.id) + 1;
     save(); buildTerrarium();
@@ -2081,6 +2160,184 @@
     renderTerra();
   }
 
+  // ================= PROGRESSION =================
+  // XP from farming raises your level; levels unlock garlic, buildings and tougher, better-paying orders.
+  const LEVEL_PERKS = {
+    2: 'Rocambole garlic', 3: 'Compost bin (build it at the barn)', 4: 'Rose Creole garlic', 5: 'Greenhouse (build it at the barn)',
+    6: 'Elephant garlic', 7: 'Orders ask for more, and pay more', 8: 'Master grower: orders pay 20% extra'
+  };
+  function gainXP(n, at) {
+    if (!n) return;
+    S.xp += n;
+    if (at) floatText(at, `+${n} XP`, 'xp');
+    while (S.xp >= xpNeed(S.level)) {
+      S.xp -= xpNeed(S.level); S.level++;
+      const perk = LEVEL_PERKS[S.level];
+      setTimeout(() => { sfx.morning(); alertCard(ICON.star, `Level ${S.level}!`, perk ? `Unlocked: ${perk}.` : 'Your farm is growing. Orders get a little bigger.', 4200); }, 500);
+    }
+    save(); updateHUD();
+  }
+
+  // ----- orders board -----
+  const PATRONS = [['Baker Rosa', 'for garlic knots'], ['Chef Pim', 'for the inn’s soup'], ['Granny Mae', 'for pickling'], ['Old Tam', 'to keep the vampires away'],
+    ['Mayor Bram', 'for the town feast'], ['Innkeeper Lou', 'for roast night'], ['Doctor Ines', 'for her cold remedy'], ['Little Kip', 'for a school project']];
+  function newOrder() {
+    const pool = VARIETIES.filter(unlocked), v = pool[Math.floor(Math.random() * pool.length)];
+    const n = 3 + Math.floor(Math.random() * (2 + Math.min(S.level, 7)));
+    const star = Math.max(1, Math.min(3, 1 + Math.floor(Math.random() * Math.min(3, .5 + S.level / 2))));
+    const days = 5 + Math.floor(Math.random() * 4) + Math.max(0, v.nights - 3);
+    const bonus = S.level >= 8 ? 1.2 : 1;
+    const [who, why] = PATRONS[Math.floor(Math.random() * PATRONS.length)];
+    return { id: ++S.orderSeq, v: v.id, n, star, due: S.day + days, who, why,
+      coins: Math.round(n * v.sell * (1.35 + star * .25) * bonus), xp: 8 + n * 2 + star * 6 };
+  }
+  function refreshOrders(morning) {
+    const gone = S.orders.filter(o => o.due < S.day);
+    S.orders = S.orders.filter(o => o.due >= S.day);
+    if (morning && gone.length) setTimeout(() => toast(`${gone[0].who}’s order expired.${gone.length > 1 ? ` (${gone.length - 1} more)` : ''}`), 2600);
+    let added = 0;
+    while (S.orders.length < Math.min(3, 1 + Math.floor((S.level + 1) / 2)) && (added < 1 || !morning)) { S.orders.push(newOrder()); added++; }
+    if (morning && added) setTimeout(() => toast('A new order is pinned to the board.'), 3400);
+    updateBoard();
+  }
+  const starTxt = n => '★'.repeat(n) + '<span class="dim">' + '★'.repeat(3 - n) + '</span>';
+  const ordersHTML = () => `<h2>Order board</h2><p>Villagers pin requests here. Deliver before the due day for coins and XP. Missing one just means the reward is lost.</p>${coinChip()}` +
+    (S.orders.length ? S.orders.map(o => {
+      const v = V[o.v], have = bulbN(o.v, o.star), left = o.due - S.day;
+      return `<div class="row order">${ICON.bulb(v, 'i lg')}<div class="what"><b>${o.n} × ${v.name} <span class="stars">${starTxt(o.star)}</span>${o.star > 1 ? '<small class="up">or better</small>' : ''}</b>
+        <small>${o.who}, ${o.why} · ${left === 0 ? '<b class="warn">due today</b>' : `due in ${left} day${left > 1 ? 's' : ''}`}</small>
+        <small>Reward: ${ICON.coin()} ${o.coins} · ${ICON.star()} ${o.xp} XP · You have ${have}</small></div>
+        <div class="acts"><button class="btn primary" data-act="deliver" data-arg="${o.id}" ${have < o.n ? 'disabled' : ''}>Deliver</button></div></div>`;
+    }).join('') : `<div class="row"><div class="what"><small>No orders right now. Check back tomorrow.</small></div></div>`);
+  function deliver(id) {
+    const o = S.orders.find(x => x.id === +id); if (!o || bulbN(o.v, o.star) < o.n) return;
+    takeBulbs(o.v, o.n, o.star); S.coins += o.coins; S.orders = S.orders.filter(x => x !== o);
+    sfx.coin(); floatText(board.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `${ICON.coin()} +${o.coins}`);
+    toast(`${o.who} is delighted!`); gainXP(o.xp, board.position.clone().add(new THREE.Vector3(0, 1.6, 0))); updateBoard();
+  }
+
+  // ----- compost -----
+  const compostHTML = () => `<h2>Compost bin</h2><p>Weeds, pulled plants and leftover leaves go in as scraps. Every night, 3 scraps rot down into 1 bag of compost. Spread it on a bed with the Compost tool to make the soil rich again.</p>
+    <div class="have"><span class="chip">${ICON.scraps()} <b>${S.scraps}</b> scraps</span><span class="chip">${ICON.compost()} <b>${S.compost}</b> compost</span></div>
+    <p class="note">Soil gets tired each time you harvest, and more so if you grow the same garlic in the same bed again. Rest a bed, swap varieties, or add compost.</p>`;
+
+  // ----- buildings -----
+  const BUILDINGS = {
+    compost: { name: 'Compost bin', level: 3, price: 25, note: 'Turns scraps into compost that restores tired soil.' },
+    greenhouse: { name: 'Greenhouse', level: 5, price: 80, note: '4 extra beds that grow all year, safe from frost and wild weather. Needs heating in winter.' }
+  };
+  function build(id) {
+    const b = BUILDINGS[id]; if (S.buildings[id] || S.level < b.level || S.coins < b.price) return;
+    S.coins -= b.price; S.buildings[id] = true;
+    if (id === 'greenhouse') S.plots.forEach((p, i) => { if (p.gh) { p.locked = false; refreshPlot(i); } });
+    showBuildings(id); sfx.pop(); sfx.morning(); closePanel();
+    toast(`${b.name} built!`); gainXP(10);
+  }
+  function showBuildings(pop) {
+    greenhouse.visible = !!S.buildings.greenhouse; compostBin.visible = !!S.buildings.compost;
+    S.plots.forEach((p, i) => {
+      if (!p.gh) return;
+      plotViews[i].g.visible = !!S.buildings.greenhouse;
+      if (S.buildings.greenhouse && !clickables.includes(plotViews[i].g)) clickables.push(plotViews[i].g);
+    });
+    if (S.buildings.compost && !clickables.includes(compostBin)) clickables.push(compostBin);
+    const m = pop === 'greenhouse' ? greenhouse : pop === 'compost' ? compostBin : null;
+    if (m) tween(.8, k => m.scale.setScalar(Math.max(.01, easeOutBack(k))));
+    $('#compostTool').hidden = !S.buildings.compost;
+  }
+
+  // ----- models: greenhouse, compost bin, order board -----
+  // See-through circle: while you look closely at a bed, anything between you and it (hail nets, greenhouse glass
+  // and frame) dissolves in a soft dithered circle around the middle of the screen.
+  const CUT = { uCut: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 200 } };
+  function seeThrough(m) {
+    if (m.userData.cut) return m; m.userData.cut = true;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, CUT);
+      sh.fragmentShader = 'uniform float uCut; uniform vec2 uCenter; uniform float uRadius;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        if (uCut > .001) {
+          float vis = mix(1., smoothstep(uRadius * .5, uRadius, distance(gl_FragCoord.xy, uCenter)), uCut);
+          float n = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
+          if (n > vis) discard;
+        }`);
+    };
+    m.needsUpdate = true; return m;
+  }
+  const greenhouse = new THREE.Group();
+  (function buildGreenhouse() {
+    const W = 4.8, D = 4.8, H = 1.75, R = 1.05;
+    const glass = seeThrough(new THREE.MeshStandardMaterial({ color: '#dff3ee', transparent: true, opacity: .2, roughness: .05, metalness: .25, depthWrite: false, side: THREE.DoubleSide }));
+    const frame = seeThrough(new THREE.MeshStandardMaterial({ color: '#eef0ea', roughness: .7, flatShading: true }));
+    const fbox = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frame); m.position.set(x, y, z); m.castShadow = true; greenhouse.add(m); return m; };
+    greenhouse.add(mesh(new THREE.BoxGeometry(W, .06, D), mat('#cfc7b8'), 0, .03, 0));
+    const pane = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass); m.position.set(x, y, z); m.rotation.y = ry; greenhouse.add(m); };
+    pane(W, H, 0, H / 2, -D / 2, 0); pane(D, H, W / 2, H / 2, 0, Math.PI / 2); pane(D, H, -W / 2, H / 2, 0, Math.PI / 2);
+    pane((W - 1.1) / 2, H, -(W + 1.1) / 4, H / 2, D / 2, 0); pane((W - 1.1) / 2, H, (W + 1.1) / 4, H / 2, D / 2, 0);
+    pane(1.1, H - 1.4, 0, H - .2, D / 2, 0);                                   // above the door
+    const gable = new THREE.Shape(); gable.moveTo(-W / 2, 0); gable.lineTo(W / 2, 0); gable.lineTo(0, R); gable.closePath();
+    for (const z of [-D / 2, D / 2]) { const g = new THREE.Mesh(new THREE.ShapeGeometry(gable), glass); g.position.set(0, H, z); greenhouse.add(g); }
+    const slope = Math.hypot(W / 2, R), ang = Math.atan2(R, W / 2);
+    for (const s of [-1, 1]) {
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(slope, D), glass); r.rotation.set(-Math.PI / 2, 0, 0); r.rotateY(s * ang);   // tilt down toward the eaves r.position.set(s * W / 4, H + R / 2, 0); greenhouse.add(r);
+      const beam = fbox(slope, .07, .07, s * W / 4, H + R / 2, -D / 2); beam.rotation.z = -s * ang;
+      const beam2 = fbox(slope, .07, .07, s * W / 4, H + R / 2, D / 2); beam2.rotation.z = -s * ang;
+      for (const z of [-D / 4, 0, D / 4]) { const rb = fbox(slope, .05, .05, s * W / 4, H + R / 2, z); rb.rotation.z = -s * ang; }
+    }
+    fbox(.08, .08, D + .08, 0, H + R, 0);
+    for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) fbox(.09, H, .09, x, H / 2, z);
+    for (const x of [-W / 4, 0, W / 4]) { fbox(.06, H, .06, x, H / 2, -D / 2); }
+    for (const z of [-D / 4, 0, D / 4]) { fbox(.06, H, .06, W / 2, H / 2, z); fbox(.06, H, .06, -W / 2, H / 2, z); }
+    for (const x of [-.55, .55]) fbox(.08, H, .08, x, H / 2, D / 2);
+    fbox(W + .1, .08, .08, 0, H, D / 2); fbox(W + .1, .08, .08, 0, H, -D / 2); fbox(.08, .08, D + .1, W / 2, H, 0); fbox(.08, .08, D + .1, -W / 2, H, 0);
+    fbox(1.1, .08, .08, 0, 1.4, D / 2);
+    // little stove for winter heating, chimney through the roof
+    greenhouse.add(mesh(new THREE.CylinderGeometry(.22, .25, .5, 10), mat('#4a4f55'), W / 2 - .45, .28, -D / 2 + .45));
+    greenhouse.add(mesh(new THREE.CylinderGeometry(.05, .05, 2.4, 6), mat('#4a4f55'), W / 2 - .45, 1.7, -D / 2 + .45));
+    // potted plants by the door
+    for (const s of [-1, 1]) {
+      greenhouse.add(mesh(new THREE.CylinderGeometry(.16, .12, .26, 10), mat('#c9744c'), s * .85, .13, D / 2 + .35));
+      greenhouse.add(mesh(new THREE.IcosahedronGeometry(.2, 0), mat('#6fae55'), s * .85, .38, D / 2 + .35));
+    }
+  })();
+  greenhouse.position.copy(GH); scene.add(greenhouse);
+
+  const compostBin = new THREE.Group();
+  (function buildCompost() {
+    const wood = '#8a6a48';
+    for (let y = 0; y < 4; y++) for (const [w, d, x, z] of [[1.1, .08, 0, .5], [1.1, .08, 0, -.5], [.08, 1.1, .5, 0], [.08, 1.1, -.5, 0]])
+      compostBin.add(box(w, .14, d, wood, x, .1 + y * .18, z));
+    for (const x of [-.52, .52]) for (const z of [-.52, .52]) compostBin.add(box(.1, .8, .1, '#6b4f36', x, .4, z));
+    const heap = mesh(new THREE.SphereGeometry(.45, 10, 7), mat('#4a3526'), 0, .55, 0); heap.scale.y = .45; compostBin.add(heap);
+    for (let k = 0; k < 9; k++) compostBin.add(mesh(new THREE.DodecahedronGeometry(.06, 0), mat(['#86b25c', '#d98c3a', '#c9b27a'][k % 3]), (hash(k + 300) - .5) * .6, .66, (hash(k + 301) - .5) * .6));
+  })();
+  compostBin.position.set(7.9, 0, .9); compostBin.rotation.y = -1.1;
+  compostBin.userData = { kind: 'compost' }; scene.add(compostBin);
+
+  const board = new THREE.Group(), boardNotes = [];
+  (function buildBoard() {
+    for (const x of [-.75, .75]) board.add(box(.12, 2, .12, '#7a5a3e', x, 1, 0));
+    board.add(box(1.7, 1.05, .08, '#b08a5e', 0, 1.35, 0));
+    board.add(box(1.9, .1, .3, '#6b4a3d', 0, 1.95, 0));
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d');
+    c.fillStyle = '#6b4a3d'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#fbf6ea'; c.font = '700 34px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ORDERS', 128, 34);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(.8, .2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); sign.position.set(0, 1.78, .05); board.add(sign);
+    for (let k = 0; k < 3; k++) {
+      const note = new THREE.Mesh(new THREE.PlaneGeometry(.38, .46), mat(['#fbf6ea', '#f6e3b0', '#e6efe0'][k])); note.position.set(-.5 + k * .5, 1.28, .05); note.rotation.z = (k - 1) * .08;
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 5), mat('#c0392b')); pin.position.set(0, .19, .02); note.add(pin);
+      board.add(note); boardNotes.push(note);
+    }
+  })();
+  board.position.set(.4, 0, 7.4); board.rotation.y = .5;
+  board.userData = { kind: 'orders' }; scene.add(board); clickables.push(board);
+  function updateBoard() { boardNotes.forEach((n, k) => { n.visible = k < S.orders.length; }); }
+  const cutV = new THREE.Vector2();
+  upModels.nets.traverse(o => { if (o.material) o.material = seeThrough(o.material.clone()); });
+  const buildingsHTML = () => `<h3 class="sub">Buildings</h3>` + Object.entries(BUILDINGS).map(([id, b]) => `
+      <div class="row">${ICON[id === 'greenhouse' ? 'gh' : 'compost']('i lg')}<div class="what"><b>${b.name}</b><small>${b.note}</small></div>
+        <div class="acts">${S.buildings[id] ? '<span class="done">Built</span>' : S.level < b.level ? `<span class="lockt">${ICON.lock()} Level ${b.level}</span>` : `<button class="btn primary" data-act="build" data-arg="${id}" ${S.coins < b.price ? 'disabled' : ''}>${ICON.coin()} ${b.price}</button>`}</div></div>`).join('');
+  const GROW_NOTE = `<p class="note"><b>Growing well.</b> Plant in <b>autumn</b> for the best bulbs. Winter frost stops outdoor growth, and in summer a dry bed doesn\u2019t grow at all. Quality stars (1\u20133) come from watering on time, healthy plants, rich soil and harvesting soon after it ripens: yellow drooping leaves mean ready, and a bulb that splits open means you waited too long.</p>`;
+
   // ================= SLEEP =================
   let sleeping = false;
   let evt = null;
@@ -2091,16 +2348,27 @@
     $('#nightText').textContent = 'The farm rests under the stars.';
     $('#night').classList.add('show');
     setTimeout(() => {
-      const grown = []; let died = 0;
-      const sm = { Spring: 1.4, Summer: 1.4, Autumn: 1, Winter: .4 }[prevSeason];
+      const grown = []; let died = 0, heat = 0, cold = false;
+      const sm = { Spring: 1.4, Summer: 1.4, Autumn: 1, Winter: .4 }[prevSeason], winter = prevSeason === 'Winter', summer = prevSeason === 'Summer';
+      // the greenhouse stove burns 2 coins a night for each growing bed in winter
+      if (winter) {
+        const need = S.plots.filter(p => p.gh && !p.locked && p.stage >= 0 && !p.dead && !isReady(p)).length * 2;
+        if (need && S.coins >= need) { S.coins -= need; heat = need; } else if (need) cold = true;
+      }
       S.plots.forEach((p, i) => {
         p.burnt = false;
-        if (p.locked || p.stage < 0 || p.dead) { p.watered = false; return; }
-        const lvl = sickLevel(p.sick);
-        // growth: full step when watered, 0.4 when dry, slowed by sickness
-        if (!isReady(p)) {
-          const inc = (p.watered || S.rain ? 1 : .4) * GROW_MULT[lvl];
-          if (inc > 0) { p.stage = Math.min(V[p.v].nights, p.stage + inc); grown.push(i); }
+        if (p.locked) { p.watered = false; return; }
+        if (p.stage < 0) { p.soil = Math.min(100, (p.soil ?? 80) + 4); p.watered = false; return; }     // a resting bed recovers
+        if (p.dead) { p.watered = false; return; }
+        const lvl = sickLevel(p.sick), wet = p.watered || (S.rain && !p.gh);
+        // growth: full step when watered, 0.4 when dry (none in summer heat), none outdoors in winter frost,
+        // slowed by sickness and tired soil. Ripe garlic left in the ground starts to split.
+        if (isReady(p)) p.ripeN = (p.ripeN || 0) + 1;
+        else {
+          const frozen = (!p.gh && winter) || (p.gh && winter && cold);
+          const inc = frozen ? 0 : (wet ? 1 : summer && !p.gh ? 0 : .4) * GROW_MULT[lvl] * (.6 + .4 * (p.soil ?? 80) / 100);
+          if (!wet && !frozen) p.qual = (p.qual ?? 2) - (summer && !p.gh ? .5 : .25);
+          if (inc > 0) { p.stage = Math.min(V[p.v].nights, p.stage + inc); grown.push(i); if (isReady(p)) p.ripeN = 0; }
         }
         // sickness: worsens faster each night the pests stay; cures slowly once they're gone
         if (p.pest) {
@@ -2111,12 +2379,12 @@
           p.sick = Math.max(0, p.sick - 2); p.clearedN = (p.clearedN || 0) + 1;
         }
         // new pests sneak in (never on the first day)
-        if (!p.pest && !p.dead && S.day >= 2 && Math.random() < V[p.v].risk * sm) {
-          const v = V[p.v];
-          let opts = v.pests.filter(x => !PESTS[x].rainy || S.rain); if (!opts.length) opts = v.pests;
+        if (!p.pest && !p.dead && S.day >= 2 && Math.random() < V[p.v].risk * (p.gh ? 1 : sm)) {
+          const v = V[p.v], pool = p.gh ? GH_PESTS : v.pests;
+          let opts = pool.filter(x => !PESTS[x].rainy || S.rain); if (!opts.length) opts = pool;
           p.pest = opts[Math.floor(Math.random() * opts.length)];
           // critter bonuses: ladybugs keep aphids down, dragonflies keep onion flies down
-          if ((p.pest === 'aphid' && S.bugbook.ladybug) || (p.pest === 'fly' && S.bugbook.dragonfly)) { if (Math.random() < .4) p.pest = null; }
+          if (((p.pest === 'aphid' || p.pest === 'mite') && S.bugbook.ladybug) || (p.pest === 'fly' && S.bugbook.dragonfly)) { if (Math.random() < .4) p.pest = null; }
           if (p.pest) { const [a, b] = PESTS[p.pest].count; p.pestN = a + Math.floor(Math.random() * (b - a + 1)); }
         }
         p.watered = false;
@@ -2128,7 +2396,9 @@
       const keys = Object.keys(EVENTS);
       S.forecast = S.day >= 3 && Math.random() < .2 ? keys[Math.floor(Math.random() * keys.length)] : null;
       S.rain = evt === 'storm' || Math.random() < .25;
-      if (S.rain) S.plots.forEach(p => { if (!p.locked && p.stage >= 0 && !p.dead) p.watered = true; });
+      if (S.rain) S.plots.forEach(p => { if (!p.locked && !p.gh && p.stage >= 0 && !p.dead) p.watered = true; });
+      if (S.buildings.compost) { const make = Math.min(2, Math.floor(S.scraps / 3)); S.scraps -= make * 3; S.compost += make; }
+      refreshOrders(true);
       S.plots.forEach((_, i) => refreshPlot(i));
       grown.forEach(i => plotViews[i].holder.scale.setScalar(.01));   // hidden until the morning reveal
       const s = seasonInfo();
@@ -2137,7 +2407,10 @@
       $('#nightText').textContent = [
         died ? `A bed of garlic withered away overnight.` : unwell ? 'Some of the garlic looks unwell.' : '',
         S.rain ? 'Rain on the roof. The garlic gets watered for free today.' : 'A clear, bright morning.',
-        evt ? 'But something stirs on the horizon…' : ''].filter(Boolean).join(' ');
+        heat ? `The greenhouse stove burned ${heat} coins to keep the garlic warm.` : cold ? 'Not enough coins for the greenhouse stove: the garlic there went cold.' : '',
+        s.season !== prevSeason && s.season === 'Winter' ? 'Frost settles in. Outdoor garlic rests until spring.' : '',
+        s.season !== prevSeason && s.season === 'Summer' ? 'Summer heat: dry beds won\u2019t grow, so keep watering.' : '',
+        evt ? 'But something stirs on the horizon\u2026' : ''].filter(Boolean).join(' ');
       save(); updateHUD();
       setTimeout(() => {
         $('#night').classList.remove('show'); sfx.morning(); sleeping = !!evt;
@@ -2223,7 +2496,7 @@
         setTimeout(() => finish('Fire out!', 'The water tower doused the flames. Not a single bed was touched.'), 2600);
         return;
       }
-      const beds = shuffle(bedsWhere(p => p.stage >= 0).map(([, i]) => i)).slice(0, 2 + Math.floor(Math.random() * 3));
+      const beds = shuffle(bedsWhere(p => p.stage >= 0 && !p.gh).map(([, i]) => i)).slice(0, 2 + Math.floor(Math.random() * 3));
       beds.forEach((i, k) => setTimeout(() => {
         flamesAt(bedTop(i).add(new THREE.Vector3(0, -.2, 0)), 2.6);
         setTimeout(() => { loseBed(i); S.plots[i].burnt = true; refreshPlot(i); }, 1600);
@@ -2244,7 +2517,7 @@
         stormOn = false;
         if (safe) return finish('Storm passed', 'The hail nets caught every stone, and the rod took the lightning.');
         let hit = 0;
-        S.plots.forEach((p, i) => { if (!p.locked && p.stage > 0 && !p.dead) { p.stage = Math.max(0, Math.min(p.stage, V[p.v].nights) - 1); hit++; } });
+        S.plots.forEach((p, i) => { if (!p.locked && !p.gh && p.stage > 0 && !p.dead) { p.stage = Math.max(0, Math.min(p.stage, V[p.v].nights) - 1); hit++; } });
         finish('Storm passed', hit ? `Hail knocked ${hit} bed${hit > 1 ? 's' : ''} back a night of growth. Hail nets would shield them.` : 'Nothing was growing, so the hail did no harm.');
       }, 3600);
     } else {
@@ -2264,7 +2537,7 @@
         trees.forEach(tr => { const d = tr.position.distanceTo(funnel.position); if (d < 5) tr.rotation.z = Math.sin(now() * 18) * .08 * (5 - d) / 5; });
         if (safe && upModels.hedge.visible) upModels.hedge.children.forEach((b, k) => { b.rotation.z = Math.sin(now() * 14 + k) * .12; });
         if (!safe) S.plots.forEach((p, i) => {
-          if (hit.has(i) || p.locked || p.stage < 0) return;
+          if (hit.has(i) || p.locked || p.gh || p.stage < 0) return;
           const bp = plotViews[i].g.position;
           if (Math.hypot(bp.x - funnel.position.x, bp.z - funnel.position.z) < 1.7) { hit.add(i); fling(i, dir); loseBed(i); refreshPlot(i); sfx.pop(); }
         });
@@ -2296,9 +2569,11 @@
     if (t.kind === 'market') return 'Market stall: sell and buy';
     if (t.kind === 'cat') return 'Pickle the cat';
     if (t.kind === 'terrarium') return 'Terrarium: your critter collection';
+    if (t.kind === 'orders') return `Order board \u00b7 ${S.orders.length} request${S.orders.length === 1 ? '' : 's'}`;
+    if (t.kind === 'compost') return `Compost bin \u00b7 ${S.compost} compost, ${S.scraps} scraps`;
     const p = S.plots[t.i];
     if (p.locked) return `Overgrown bed \u00b7 tap to clear for ${PRICE.clear} coins`;
-    return p.stage < 0 ? 'Empty bed' : `${V[p.v].name} bed`;
+    return (p.gh ? 'Greenhouse \u00b7 ' : '') + (p.stage < 0 ? 'Empty bed' : `${V[p.v].name} bed`);
   }
   function setHover(t, x, y) {
     if (t && t.kind === 'plot') {
@@ -2315,6 +2590,8 @@
     else if (t.kind === 'barn') { sfx.tap(); openPanel(barnHTML); }
     else if (t.kind === 'cat') onCat();
     else if (t.kind === 'terrarium') enterTerra();
+    else if (t.kind === 'orders') { sfx.tap(); openPanel(ordersHTML); }
+    else if (t.kind === 'compost') { sfx.tap(); openPanel(compostHTML); }
   }
 
   // Mouse: left-drag moves around, right-drag (or Shift+drag) turns, wheel zooms.
@@ -2438,6 +2715,8 @@
   S.plots.forEach((_, i) => refreshPlot(i));
   showUpgrades();
   buildTerrarium();
+  showBuildings();
+  if (!S.orders.length) refreshOrders(false); else updateBoard();
   updateHUD();
   if (document.fonts) document.fonts.ready.then(() => { signMesh.material.map = labelTexture('GARLIC', 'fresh from the field'); signMesh.material.needsUpdate = true; });
   $('#loading').remove();
@@ -2487,6 +2766,12 @@
       if (u.life <= 0) { scene.remove(p); parts.splice(k, 1); }
     }
     updateBugs(dt, t); updateCritters(dt, t); keyCamera(dt); placeCamera(dt);
+    // see-through circle around the bed being inspected
+    CUT.uCut.value += ((inspecting !== null && inspecting !== 'terra' ? 1 : 0) - CUT.uCut.value) * Math.min(1, dt * 5);
+    if (CUT.uCut.value > .001 && viewLock) {
+      const pv = viewLock.target.clone().project(camera); renderer.getDrawingBufferSize(cutV);
+      CUT.uCenter.value.set((pv.x + 1) / 2 * cutV.x, (pv.y + 1) / 2 * cutV.y); CUT.uRadius.value = Math.min(cutV.x, cutV.y) * .3;
+    }
     waterTime += dt * (1 + rainMix * .8);
     const u = waterMat.uniforms;
     u.time.value = waterTime; u.fogColor.value.copy(scene.fog.color); u.fogNear.value = scene.fog.near; u.fogFar.value = scene.fog.far;
