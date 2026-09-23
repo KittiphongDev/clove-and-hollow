@@ -128,7 +128,7 @@
   .alert b { display: block; font-size: 19px; }
   .alert span { color: var(--ink-soft); font-size: 14px; }
   .act.tool[aria-pressed="true"] { background: var(--garlic); color: #fff; transform: translateY(-4px); }
-  .act.inspect { background: #e9f1dc; }
+  .act.lens { background: #e9f1dc; }
   .i.xl { width: 46px; height: 46px; flex: none; }
   .panel.wide { width: min(640px, 100%); }
   .tabs { display: flex; gap: 6px; margin: 10px 0 4px; border-bottom: 2px solid var(--edge); }
@@ -298,7 +298,7 @@
     <div class="card tools" role="toolbar" aria-label="Tools">
     <button class="act tool" data-tool="water" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M10 20h22v18a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#8fbfc6" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 26l10-9" stroke="#3d302a" stroke-width="4.4" stroke-linecap="round"/><path d="M32 26l10-9" stroke="#8fbfc6" stroke-width="1.8" stroke-linecap="round"/><path d="M13 20c0-6 16-6 16 0" fill="none" stroke="#3d302a" stroke-width="2.4"/><circle cx="44" cy="23" r="1.6" fill="#5aa6c0"/><circle cx="41" cy="27" r="1.6" fill="#5aa6c0"/></svg>Water</button>
     <button class="act tool harvest" data-tool="harvest" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M14 22c0-10 20-10 20 0" fill="none" stroke="#3d302a" stroke-width="2.6"/><circle cx="18" cy="21" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><circle cx="29" cy="20" r="5" fill="#f4ecf2" stroke="#3d302a" stroke-width="2"/><path d="M7 23h34l-4 16a3 3 0 0 1-3 2H14a3 3 0 0 1-3-2z" fill="#c8955c" stroke="#3d302a" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 30h26M13 36h22" stroke="#9b6d3e" stroke-width="2"/></svg>Harvest</button>
-    <button class="act tool inspect" data-tool="inspect" aria-pressed="false"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12" fill="#dff1f4" stroke="#3d302a" stroke-width="3"/><path d="M29 29l12 12" stroke="#3d302a" stroke-width="6" stroke-linecap="round"/><path d="M29 29l12 12" stroke="#b08a61" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="3" ry="4" fill="#86c24f" stroke="#3d302a" stroke-width="1.4"/><path d="M14 15a7 7 0 0 1 6-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Inspect</button>
+    <button class="act tool lens" data-tool="inspect" aria-pressed="false"><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12" fill="#dff1f4" stroke="#3d302a" stroke-width="3"/><path d="M29 29l12 12" stroke="#3d302a" stroke-width="6" stroke-linecap="round"/><path d="M29 29l12 12" stroke="#b08a61" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="20" cy="21" rx="3" ry="4" fill="#86c24f" stroke="#3d302a" stroke-width="1.4"/><path d="M14 15a7 7 0 0 1 6-4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Inspect</button>
     </div>
   </div>
 </footer>
@@ -1055,6 +1055,7 @@
   // The hint line only teaches; it never tells you which bed is ready or sick.
   function nextStep() {
     if (S.forecast && !S.upgrades[EVENTS[S.forecast].up]) return `${EVENTS[S.forecast].warn} Build a ${UPGRADES[EVENTS[S.forecast].up].name.toLowerCase()} at the barn.`;
+    if (!S.tool) return 'Pick a garlic to plant, or choose Water, Harvest or Inspect.';
     if (S.tool === 'plant') return S.cloves[S.seed] >= PER_BED ? `Tap an empty bed to plant ${V[S.seed].name} (${PER_BED} cloves).` : `Out of ${V[S.seed].name} cloves. Buy more at the market stall.`;
     if (S.tool === 'water') return 'Tap beds with pale, dry soil to water them.';
     if (S.tool === 'harvest') return 'Ready garlic has yellowing, drooping leaves and a bulb peeking out. Tap to pull it up.';
@@ -1079,12 +1080,13 @@
     renderSeeds();
     document.querySelectorAll('.act.tool').forEach(b => b.setAttribute('aria-pressed', S.tool === b.dataset.tool));
   }
-  function setTool(t) { S.tool = t; sfx.tap(); updateHUD(); save(); }
+  function setTool(t, keep) { S.tool = S.tool === t && !keep ? null : t; sfx.tap(); updateHUD(); save(); }
   $('#seeds').addEventListener('click', e => {
     const b = e.target.closest('[data-seed]'); if (!b) return;
     const v = V[b.dataset.seed];
     if (!unlocked(v)) return hint(`${v.name} unlocks after ${v.unlock} harvested bulbs (you have ${S.harvested}).`);
-    S.seed = v.id; setTool('plant');
+    if (S.tool === 'plant' && S.seed === v.id) return setTool('plant');     // tap again to put the seeds away
+    S.seed = v.id; setTool('plant', true);
     if (S.cloves[v.id] < PER_BED) toast(`Out of ${v.name} cloves. Buy some at the market stall.`);
   });
   document.querySelectorAll('.act.tool').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
@@ -1256,6 +1258,7 @@
   function onPlot(i) {
     const p = S.plots[i], top = bedTop(i);
     if (p.locked) return openPanel(() => clearHTML(i));
+    if (!S.tool) return hint('Pick a garlic to plant, or a tool, first.');
     if (S.tool === 'inspect') return enterInspect(i);
     if (S.tool === 'plant') {
       if (p.stage >= 0) return hint(p.dead ? 'Withered plants are in the way. Pull them up with the basket.' : 'Garlic is already growing here.');
@@ -1594,7 +1597,7 @@
     const act = b.dataset.ins;
     if (act === 'done') return exitInspect();
     if (act === 'book') { hbTab = 'critters'; sfx.tap(); return openPanel(handbookHTML, true); }
-    if (act === 'swat' || act === 'net') { insMode = act; sfx.tap(); return renderInspect(); }
+    if (act === 'swat' || act === 'net') { insMode = act === 'net' && insMode === 'net' ? 'swat' : act; sfx.tap(); return renderInspect(); }
     if (act === 'store' || act === 'show') {
       const id = b.dataset.id; if (!CRITTERS[id]) return;
       if (act === 'store' && shown(id) > 0) { S.display[id] = shown(id) - 1; toast(`The ${CRITTERS[id].name} is resting in a storage jar.`); }
