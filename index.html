@@ -176,6 +176,13 @@
   .rar.r1 { background: #e6efe0; color: #45623a; } .rar.r2 { background: #dfeef2; color: #2f6272; } .rar.r3 { background: #ebe0f2; color: #6c4581; }
   .rar.r4 { background: #f6e3b0; color: #7a5a14; } .rar.r5 { background: linear-gradient(90deg, #f6dc8a, #fff1b0); color: #6b4a10; }
   .crit-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .keepers { display: grid; gap: 6px; max-height: 32vh; overflow-y: auto; }
+  .keepers h4 { margin: 2px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); display: flex; justify-content: space-between; }
+  .keepers h4 span { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .keep { display: flex; align-items: center; gap: 8px; border: 1.5px solid #d6c8ad; background: #fff; border-radius: 12px; padding: 4px 6px 4px 8px; }
+  .keep .i { width: 24px; height: 24px; }
+  .keep span { flex: 1; display: flex; gap: 6px; align-items: baseline; }
+  .keep small { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   body.inspecting .hud-bottom, body.inspecting .camctl { display: none; }
   @media (max-width: 640px) { .stages { grid-template-columns: repeat(3, 1fr); } .facts { grid-template-columns: 1fr; } }
   .i { width: 18px; height: 18px; vertical-align: -4px; display: inline-block; }
@@ -361,13 +368,17 @@
     golden:      { name: 'Golden Garlic Beetle', rarity: 5, kind: 'crawl', col: '#e8b84a', col2: '#fff1b0', w: 6,  when: 'Only on ready Elephant garlic', ok: c => c.ready && c.v === 'elephant', perk: 'Every bulb sells for 1 extra coin.' }
   };
   const RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary'];
+  const TERRA_CAP = 6;                                   // critters the terrarium can show at once
+  const shown = id => S.display[id] || 0;
+  const stored = id => (S.bugbook[id] || 0) - shown(id);
+  const shownTotal = () => Object.keys(CRITTERS).reduce((a, id) => a + shown(id), 0);
   const bulbPrice = v => v.sell + (S.bugbook.golden ? 1 : 0);
   const perVar = n => Object.fromEntries(VARIETIES.map(v => [v.id, n]));
 
   function freshState() {
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
-      day: 1, coins: 12, cloves, bulbs: perVar(0), harvested: 0, rain: false, seed: 'white', tool: 'plant', sound: true, bugbook: {}, lastStorm: 0,
+      day: 1, coins: 12, cloves, bulbs: perVar(0), harvested: 0, rain: false, seed: 'white', tool: 'plant', sound: true, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: GRID * GRID }, (_, i) => ({ locked: i < 8, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9 }))
     };
@@ -379,6 +390,10 @@
       S = Object.assign(freshState(), saved);
       S.cloves = Object.assign(perVar(0), saved.cloves); S.bulbs = Object.assign(perVar(0), saved.bulbs);
       S.upgrades = Object.assign({ tower: false, nets: false, hedge: false }, saved.upgrades);
+      if (!saved.display) {            // older saves showed one of each species: keep that, up to the terrarium's space
+        S.display = {}; let n = 0;
+        Object.keys(CRITTERS).forEach(id => { if (S.bugbook[id] && n < TERRA_CAP) { S.display[id] = 1; n++; } });
+      }
       S.plots.forEach(p => Object.assign(p, Object.assign({ planted: S.day, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9 }, p)));
     }
   } catch (e) {}
@@ -1170,7 +1185,7 @@
     else body = `<p class="note">Rare critters sometimes visit a bed while you inspect it. Switch to the <b>net</b> and tap them before they leave. Swatting scares them off. Everything you catch lives in the terrarium by the barn, and some give your farm a bonus.</p><div class="crit-grid">` +
       Object.entries(CRITTERS).map(([id, C]) => { const n = S.bugbook[id] || 0; return `<article class="entry crit${n ? '' : ' unknown'}">
         <header>${critterSVG(id, !!n, 'i xl')}<div><h3>${n ? C.name : '???'}</h3><span class="rar r${C.rarity}">${RARITY[C.rarity]}</span></div></header>
-        <dl class="facts one"><div><dt>Where and when</dt><dd>${C.when}</dd></div>${n ? `<div><dt>Caught</dt><dd>${n}</dd></div>` : ''}${C.perk ? `<div><dt>Bonus</dt><dd>${n ? C.perk : 'Catch it to find out.'}</dd></div>` : ''}</dl></article>`; }).join('') + '</div>';
+        <dl class="facts one"><div><dt>Where and when</dt><dd>${C.when}</dd></div>${n ? `<div><dt>Caught</dt><dd>${n} \u00b7 ${shown(id)} in the terrarium, ${stored(id)} in storage</dd></div>` : ''}${C.perk ? `<div><dt>Bonus</dt><dd>${n ? C.perk : 'Catch it to find out.'}</dd></div>` : ''}</dl></article>`; }).join('') + '</div>';
     return `<h2>Farmer’s handbook</h2>${tabs}<div class="hb">${body}</div>`;
   };
 
@@ -1580,6 +1595,13 @@
     if (act === 'done') return exitInspect();
     if (act === 'book') { hbTab = 'critters'; sfx.tap(); return openPanel(handbookHTML, true); }
     if (act === 'swat' || act === 'net') { insMode = act; sfx.tap(); return renderInspect(); }
+    if (act === 'store' || act === 'show') {
+      const id = b.dataset.id; if (!CRITTERS[id]) return;
+      if (act === 'store' && shown(id) > 0) { S.display[id] = shown(id) - 1; toast(`The ${CRITTERS[id].name} is resting in a storage jar.`); }
+      else if (act === 'show' && stored(id) > 0 && shownTotal() < TERRA_CAP) { S.display[id] = shown(id) + 1; toast(`The ${CRITTERS[id].name} is back in the terrarium.`); }
+      else return;
+      sfx.pop(); save(); buildTerrarium(); return renderTerra();
+    }
     const p = S.plots[inspecting];
     if (act === 'water' && !p.watered) { p.watered = true; sfx.water(); splash(inspecting); refreshPlot(inspecting); save(); renderInspect(); }
   });
@@ -1837,6 +1859,7 @@
       if (d.life <= 0 && !d.leaving) critterLeaves(c, `The ${CRITTERS[d.id].name} wandered off.`);
     }
     terraCritters.forEach(c => animCritter(c, t, dt, TERRA_BOX));
+    jarCritters.forEach(c => animCritter(c, t, dt, JAR_BOX));
     terraSway.forEach((s, k) => { s.rotation.z = Math.sin(t * 1.2 + k * 1.7) * .06; s.rotation.x = Math.cos(t * .9 + k) * .04; });
     motes.forEach((m, k) => {
       m.position.y += dt * .03; m.position.x += Math.sin(t * .6 + k) * dt * .02;
@@ -1892,14 +1915,19 @@
     tween(.45, k => c.scale.setScalar(Math.max(.01, 1 - k)), () => c.parent && c.parent.remove(c));
     burst(wp, '#fff2a8', 14, { up: 1.4, size: .035, life: .9 });
     const first = !S.bugbook[d.id];
-    S.bugbook[d.id] = (S.bugbook[d.id] || 0) + 1; save(); buildTerrarium();
+    S.bugbook[d.id] = (S.bugbook[d.id] || 0) + 1;
+    const toTerra = shownTotal() < TERRA_CAP;
+    if (toTerra) S.display[d.id] = shown(d.id) + 1;
+    save(); buildTerrarium();
+    const home = toTerra ? 'It\u2019s living in the terrarium now.' : 'The terrarium is full, so it\u2019s resting in a storage jar.';
     sfx.morning();
     alertCard(() => critterSVG(d.id, true, ''), first ? `New critter: ${C.name}!` : `Caught another ${C.name}`,
-      `${RARITY[C.rarity]}. ${first ? (C.perk ? 'Bonus: ' + C.perk + ' ' : '') + 'It’s living in the terrarium now.' : 'It joins its friend in the terrarium.'}`, 3800);
+      `${RARITY[C.rarity]}. ${first && C.perk ? 'Bonus: ' + C.perk + ' ' : ''}${home}`, 3800);
   }
 
   // ----- terrarium by the barn: a little glass greenhouse on a potting table -----
   const terra = new THREE.Group(), terraInside = new THREE.Group(), terraSway = [], motes = [];
+  const jarShelf = new THREE.Group(), jarCritters = [];
   (function buildTerraModel() {
     const wood = '#b08a5e', woodDk = '#7a5a3e';
     // potting table
@@ -1910,9 +1938,8 @@
       terra.add(mesh(new THREE.SphereGeometry(.05, 8, 6), mat(woodDk), x, .03, z));
     }
     terra.add(box(1.5, .04, .8, wood, 0, .2, 0));                 // lower shelf with a watering can and pots
-    terra.add(mesh(new THREE.CylinderGeometry(.08, .065, .12, 10), mat('#c9744c'), -.5, .28, .1));
-    terra.add(mesh(new THREE.CylinderGeometry(.06, .05, .1, 10), mat('#c9744c'), -.3, .27, -.15));
-    terra.add(mesh(new THREE.CylinderGeometry(.09, .09, .14, 10), mat('#8fbfc6'), .45, .29, 0));
+    terra.add(mesh(new THREE.CylinderGeometry(.09, .09, .14, 10), mat('#8fbfc6'), .6, .29, -.15));
+    terra.add(jarShelf);
     // the case
     const W = 1.36, H = .78, D = .7, Y = .85;
     terra.add(box(W + .1, .08, D + .1, woodDk, 0, Y + .04, 0));
@@ -2001,19 +2028,42 @@
   })();
   terra.position.set(3.1, 0, -5.7); terra.rotation.y = -.5;
   terra.userData = { kind: 'terrarium' }; scene.add(terra); clickables.push(terra);
+  const jarGlass = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .22, roughness: .05, metalness: .2, depthWrite: false });
+  const JAR_BOX = { x: .012, z: .012, y: .09, h: .015, floor: .035 };
   function buildTerrarium() {
     terraCritters.forEach(c => c.parent && c.parent.remove(c)); terraCritters.length = 0;
-    Object.keys(CRITTERS).filter(id => S.bugbook[id]).forEach(id => {
-      const c = makeCritter(id); c.scale.setScalar(.85); c.position.set((Math.random() - .5) * .8, TERRA_BOX.y, (Math.random() - .5) * .3);
-      terraInside.add(c); terraCritters.push(c);
+    Object.keys(CRITTERS).forEach(id => {
+      for (let n = 0; n < shown(id); n++) {
+        const c = makeCritter(id); c.scale.setScalar(.85); c.position.set((Math.random() - .5) * .8, TERRA_BOX.y, (Math.random() - .5) * .3);
+        terraInside.add(c); terraCritters.push(c);
+      }
+    });
+    // one glass jar per stored species on the table's lower shelf, its critter pottering about inside
+    while (jarShelf.children.length) jarShelf.remove(jarShelf.children[0]);
+    jarCritters.length = 0;
+    Object.keys(CRITTERS).filter(id => stored(id) > 0).slice(0, 7).forEach((id, k) => {
+      const jar = new THREE.Group(); jar.position.set(-.62 + k * .17, .22, .12 - (k % 2) * .16);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .17, 16), jarGlass); glass.position.y = .085; jar.add(glass);
+      jar.add(tm(new THREE.CylinderGeometry(.068, .068, .012, 16), '#cfe3e0', 0, .004, 0, 0));
+      jar.add(tm(new THREE.CylinderGeometry(.05, .045, .04, 12), '#b08a5e', 0, .19, 0, 1.08));
+      jar.add(tm(new THREE.SphereGeometry(.03, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#7fae62', 0, .01, 0, 0));
+      const c = makeCritter(id); c.scale.setScalar(.55); c.position.y = JAR_BOX.y; jar.add(c); jarCritters.push(c);
+      jarShelf.add(jar);
     });
   }
-
+  const chip = (id, n, act, label, off) => `<div class="keep">${critterSVG(id, true)}<span><b>${CRITTERS[id].name}</b><small>\u00d7${n}</small></span>
+      <button class="btn mini" data-ins="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${label}</button></div>`;
   function renderTerra() {
     const el = $('#inspect'); el.hidden = false;
     const ids = Object.keys(CRITTERS), have = ids.filter(id => S.bugbook[id]);
-    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${have.length} of ${ids.length} critters found</small></div><button class="btn primary" data-ins="done">Done</button></header>` +
-      (have.length ? `<div class="crit-row">${have.map(id => `<span class="pchip">${critterSVG(id, true)} ${CRITTERS[id].name}${S.bugbook[id] > 1 ? ' ×' + S.bugbook[id] : ''}</span>`).join('')}</div>`
+    const onShow = ids.filter(id => shown(id) > 0), inJars = ids.filter(id => stored(id) > 0), full = shownTotal() >= TERRA_CAP;
+    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${have.length} of ${ids.length} species found</small></div><button class="btn primary" data-ins="done">Done</button></header>` +
+      (have.length ? `
+      <section class="keepers"><h4>In the terrarium <span>${shownTotal()}/${TERRA_CAP}</span></h4>
+        ${onShow.length ? onShow.map(id => chip(id, shown(id), 'store', 'Store')).join('') : '<p class="how">Nothing on show. Move a critter in from storage.</p>'}</section>
+      <section class="keepers"><h4>Storage jars <span>${inJars.reduce((a, id) => a + stored(id), 0)}</span></h4>
+        ${inJars.length ? inJars.map(id => chip(id, stored(id), 'show', 'Show', full)).join('') : '<p class="how">Empty. Stored critters wait here in jars on the shelf below.</p>'}
+        ${full && inJars.length ? '<p class="how">The terrarium is full. Store a critter to make room.</p>' : ''}</section>`
         : `<p class="how">Empty for now. Inspect beds, and when a rare critter shows up, switch to the net.</p>`) +
       `<div><button class="btn mini" data-ins="book">See all critters in the handbook</button></div>`;
   }
