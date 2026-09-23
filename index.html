@@ -267,10 +267,10 @@
     .dock { flex-direction: column-reverse; align-items: stretch; gap: 8px; width: 100%; }
     .seeds { justify-content: flex-start; }
     .tools { justify-content: center; padding: 6px; }
-    .act { width: auto; flex: 1 1 0; max-width: 180px; display: flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 5px 10px; font-size: 13.5px; border-radius: 999px; }
-    .act svg { width: 28px; height: 28px; }
-    .act .ct { top: -7px; right: -4px; }
+    .tools { padding: 6px; gap: 5px; }
+    .act { flex: 1 1 0; min-width: 0; width: auto; max-width: none; display: grid; justify-items: center; gap: 1px; padding: 4px 2px 3px; font-size: 11.5px; border-radius: 14px; }
+    .act svg { width: 26px; height: 26px; }
+    .act .ct { top: -7px; right: -3px; }
     .alert { top: 42%; padding: 10px 14px; }
     .alert svg { width: 36px; height: 36px; }
     .chip { font-size: 14px; padding: 4px 10px 4px 6px; }
@@ -412,7 +412,7 @@
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
       day: 1, coins: 12, cloves, bulbs: Object.fromEntries(VARIETIES.map(v => [v.id, [0, 0, 0, 0]])), harvested: 0,
-      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false }, rain: false, seed: 'white', tool: 'plant', sound: true, bugbook: {}, display: {}, lastStorm: 0,
+      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: PLOTS }, (_, i) => ({ locked: i < 8 || i >= 16, gh: i >= 16, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null }))
     };
@@ -431,6 +431,7 @@
         Object.keys(CRITTERS).forEach(id => { if (S.bugbook[id] && n < TERRA_CAP) { S.display[id] = 1; n++; } });
       }
       S.plots.forEach(p => Object.assign(p, Object.assign({ planted: S.day, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null, gh: false }, p)));
+      S.plots.forEach(p => { if (p.gh) { p.pest = null; p.pestN = 0; } });     // the greenhouse is pest-free now
     }
   } catch (e) {}
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
@@ -1033,16 +1034,30 @@
     return g;
   }
 
-  const SOIL_POOR = new THREE.Color('#bda684'), SOIL_RICH = new THREE.Color('#7a5034'), FROST = new THREE.Color('#e3ebee'), soilTmp = new THREE.Color();
+  const SOIL_POOR = new THREE.Color('#bda684'), SOIL_RICH = new THREE.Color('#7a5034'), FROST = new THREE.Color('#9fc4dc'), soilTmp = new THREE.Color();
   function soilColor(p) {
     soilTmp.copy(SOIL_POOR).lerp(SOIL_RICH, (p.soil ?? 80) / 100);
     if (p.watered) soilTmp.multiplyScalar(.62);
-    if (!p.gh && seasonInfo().season === 'Winter') soilTmp.lerp(FROST, .5);
+    if (!p.gh && seasonInfo().season === 'Winter') soilTmp.lerp(FROST, .6);
     return soilTmp;
   }
   // anim: 'plant' drops cloves in, 'grow' stretches the plants up to their new size
+  const iceMat = new THREE.MeshStandardMaterial({ color: '#d4eefa', transparent: true, opacity: .5, roughness: .05, metalness: .35, emissive: '#8cc8e6', emissiveIntensity: .25, flatShading: true, depthWrite: false });
+  const frostMat = new THREE.MeshStandardMaterial({ color: '#f4fbff', emissive: '#bfe3f5', emissiveIntensity: .4, flatShading: true });
+  // winter: each outdoor plant sits in a faceted shell of ice with frost crystals round its base
+  function iceShell(ox, oz, vs, size, seed) {
+    const g = new THREE.Group(); g.position.set(ox, 0, oz);
+    const h = (.12 + [0, .28, .55, .85, .8][vs] * .95) * size, r = .12 * size + h * .45;
+    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), iceMat); dome.scale.set(r, h * .6, r); dome.position.y = h * .45; dome.rotation.y = hash(seed) * 6; g.add(dome);
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * 6.28 + hash(seed + k), c = new THREE.Mesh(new THREE.ConeGeometry(.018, .07 + hash(seed * 3 + k) * .06, 4), frostMat);
+      c.position.set(Math.cos(a) * r * 1.05, .03, Math.sin(a) * r * 1.05); c.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); g.add(c);
+    }
+    return g;
+  }
   function refreshPlot(i, anim) {
     const p = S.plots[i], v = plotViews[i], vr = V[p.v];
+    v.frozen = false;
     v.deco.visible = p.locked;
     v.ridges.visible = !p.locked && p.stage < 0;
     v.soilMat.color.set(p.locked ? OVERGROWN : p.burnt ? '#3a2f2a' : soilColor(p));
@@ -1064,6 +1079,8 @@
         setTimeout(() => tween(.9, t => { const e = easeOutBack(t); m.scale.set(size * (.85 + .15 * e), size * (.3 + .7 * e), size * (.85 + .15 * e)); }), k * 110);
       }
     });
+    v.frozen = !p.gh && !p.dead && seasonInfo().season === 'Winter';
+    if (v.frozen) OFFS.forEach(([ox, oz], k) => v.holder.add(iceShell(ox, oz, vs, size, i * 10 + k)));
   }
 
   // ================= FX =================
@@ -1199,7 +1216,7 @@
     <li><b>Rare critters</b> sometimes visit a bed while you inspect it. Switch to the net to catch them for the <b>terrarium</b> by the barn.</li>
     <li><b>Level up</b> by harvesting, clearing pests, catching critters and filling orders. Levels unlock garlic and buildings.</li>
     <li><b>Order board</b> (by the path): deliver what villagers ask for before the due day.</li>
-    <li><b>Seasons:</b> autumn planting makes the best bulbs, winter frost stops outdoor growth, and in summer dry beds don\u2019t grow at all. The <b>greenhouse</b> grows all year.</li>
+    <li><b>Seasons:</b> autumn planting makes the best bulbs, winter frost stops outdoor growth, and in summer dry beds don\u2019t grow at all. The <b>greenhouse</b> grows in every season with no pests, but its glass gets dusty: click the cleaning tools beside it every 4 days or so.</li>
     <li><b>Quality stars:</b> water on time, keep pests away, keep the soil rich, and harvest soon after it ripens. Ripe garlic left too long splits and loses stars.</li>
     <li><b>Soil</b> tires with every harvest, and more if you grow the same garlic twice in a row. Rest beds or add compost from the compost bin.</li>
     <li>The <b>handbook</b> (book button) shows every garlic’s stages and the pests that attack it.</li>
@@ -1241,7 +1258,7 @@
         <div class="pline"><span class="lbl">Pests</span>${v.pests.map(x => `<span class="pchip">${ICON[x]()} ${PESTS[x].name}</span>`).join('')}<small>Risk: ${riskWord(v.risk)}</small></div>
       </article>`).join('');
     else if (hbTab === 'pests') body = `<p class="note">Pests are invisible from outside. After about 2 nights the garlic looks <b>sick</b> (spotted, yellowing). Then it turns <b>very sick</b> (brown, drooping) and gets worse faster every night until it <b>withers</b>. Sick garlic grows slower and gives fewer bulbs. Squish every bug to stop it. The leaves perk up in 1–2 nights, but growth stays slow until it’s fully cured.</p>` +
-      Object.entries(PESTS).map(([id, P]) => `<article class="entry">
+      Object.entries(PESTS).filter(([, P]) => !P.indoor).map(([id, P]) => `<article class="entry">
         <header>${ICON[id]('i xl')}<div><h3>${P.name}</h3><small>${P.indoor ? 'Greenhouse only \u00b7 attacks any garlic indoors' : 'Attacks ' + VARIETIES.filter(v => v.pests.includes(id)).map(v => v.name).join(', ')}</small></div></header>
         <dl class="facts one"><div><dt>Where to look</dt><dd>${P.where}</dd></div><div><dt>Damage signs</dt><dd>${P.signs}</dd></div><div><dt>How to kill</dt><dd>${P.how}</dd></div></dl>
       </article>`).join('');
@@ -1664,7 +1681,7 @@
         <div><dt>Watered today</dt><dd>${p.watered ? 'Yes' : 'No'}${!p.watered && !p.dead ? ' <button class="btn mini" data-ins="water">Water</button>' : ''}</dd></div>
         <div><dt>Health</dt><dd><span class="pill ${tone}">${health}</span></dd></div>
         <div><dt>Bugs</dt><dd>${bugs.length ? `${ICON[p.pest]()} ${PESTS[p.pest].name} ×${bugs.length}` : 'None found'}</dd></div>
-        <div><dt>Soil</dt><dd><span class="soilbar"><i style="width:${p.soil ?? 80}%"></i></span>${soilWord(p.soil ?? 80)}</dd></div>
+        ${p.gh ? `<div><dt>Greenhouse</dt><dd>${ghWord()}</dd></div>` : ''}<div><dt>Soil</dt><dd><span class="soilbar"><i style="width:${p.soil ?? 80}%"></i></span>${soilWord(p.soil ?? 80)}</dd></div>
       </dl>
       <div class="modes" role="group" aria-label="Hand tool">
         <button class="mode" data-ins="swat" aria-pressed="${insMode === 'swat'}">${ICON.hand()} Swat pests</button>
@@ -1960,7 +1977,7 @@
   }
   function rollCritter(i) {
     const p = S.plots[i];
-    if (p.stage < 0 || p.dead || p.critterDay === S.day) return;
+    if (p.gh || p.stage < 0 || p.dead || p.critterDay === S.day) return;
     p.critterDay = S.day;
     if (Math.random() > .25) return;
     const ctx = critterCtx(p);
@@ -2224,7 +2241,7 @@
   // ----- buildings -----
   const BUILDINGS = {
     compost: { name: 'Compost bin', level: 3, price: 25, note: 'Turns scraps into compost that restores tired soil.' },
-    greenhouse: { name: 'Greenhouse', level: 5, price: 80, note: '4 extra beds that grow all year, safe from frost and wild weather. Needs heating in winter.' }
+    greenhouse: { name: 'Greenhouse', level: 5, price: 80, note: '4 extra beds that grow in every season, safe from frost, pests and wild weather. Sweep it clean every few days.' }
   };
   function build(id) {
     const b = BUILDINGS[id]; if (S.buildings[id] || S.level < b.level || S.coins < b.price) return;
@@ -2234,7 +2251,9 @@
     toast(`${b.name} built!`); gainXP(10);
   }
   function showBuildings(pop) {
-    greenhouse.visible = !!S.buildings.greenhouse; compostBin.visible = !!S.buildings.compost;
+    greenhouse.visible = cleanKit.visible = !!S.buildings.greenhouse; compostBin.visible = !!S.buildings.compost;
+    if (S.buildings.greenhouse && !clickables.includes(cleanKit)) clickables.push(cleanKit);
+    updateGhLook();
     S.plots.forEach((p, i) => {
       if (!p.gh) return;
       plotViews[i].g.visible = !!S.buildings.greenhouse;
@@ -2269,6 +2288,13 @@
     const W = 4.8, D = 4.8, H = 1.75, R = 1.05;
     const glass = seeThrough(new THREE.MeshStandardMaterial({ color: '#dff3ee', transparent: true, opacity: .2, roughness: .05, metalness: .25, depthWrite: false, side: THREE.DoubleSide }));
     const frame = seeThrough(new THREE.MeshStandardMaterial({ color: '#eef0ea', roughness: .7, flatShading: true }));
+    const grime = seeThrough(new THREE.MeshBasicMaterial({ color: '#7a6a48', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    greenhouse.userData.mats = { glass, frame, grime };
+    for (let k = 0; k < 40; k++) {                        // dust smudges that show up as the glass gets dirty
+      const f = k % 4, u = hash(k + 500) - .5, y = .25 + hash(k + 501) * (H - .35), sm = new THREE.Mesh(new THREE.CircleGeometry(.08 + hash(k + 502) * .14, 7), grime);
+      if (f < 2) sm.position.set(u * (W - .3), y, (f ? 1 : -1) * (D / 2 + .01)); else { sm.position.set((f === 2 ? 1 : -1) * (W / 2 + .01), y, u * (D - .3)); sm.rotation.y = Math.PI / 2; }
+      greenhouse.add(sm);
+    }
     const fbox = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frame); m.position.set(x, y, z); m.castShadow = true; greenhouse.add(m); return m; };
     greenhouse.add(mesh(new THREE.BoxGeometry(W, .06, D), mat('#cfc7b8'), 0, .03, 0));
     const pane = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass); m.position.set(x, y, z); m.rotation.y = ry; greenhouse.add(m); };
@@ -2301,6 +2327,43 @@
     }
   })();
   greenhouse.position.copy(GH); scene.add(greenhouse);
+  const ghWord = () => S.ghDirt >= 5 ? 'Grimy' : S.ghDirt >= 4 ? 'Dusty' : 'Clean';
+  function updateGhLook() {
+    const t = Math.max(0, Math.min(1, (S.ghDirt - 2) / 4)), m = greenhouse.userData.mats;
+    m.glass.color.set('#dff3ee').lerp(new THREE.Color('#9aa37a'), t); m.glass.opacity = .2 + t * .25;
+    m.frame.color.set('#eef0ea').lerp(new THREE.Color('#b9b49a'), t); m.grime.opacity = t * .55;
+  }
+  // cleaning corner by the greenhouse: broom, mop and bucket. One click sweeps the whole place.
+  const cleanKit = new THREE.Group();
+  (function buildCleanKit() {
+    for (const x of [-.5, .5]) cleanKit.add(box(.07, 1.25, .07, '#7a5a3e', x, .62, -.12));
+    cleanKit.add(box(1.1, .07, .07, '#7a5a3e', 0, 1.2, -.12));
+    cleanKit.add(box(.3, .22, .02, '#f2cf6b', .25, 1.08, -.08));                          // a cloth over the bar
+    const broom = new THREE.Group(); broom.position.set(-.28, 0, 0); broom.rotation.z = .2;
+    broom.add(mesh(new THREE.CylinderGeometry(.022, .022, 1.15, 6), mat('#b08a5e'), 0, .62, 0));
+    broom.add(mesh(new THREE.CylinderGeometry(.045, .15, .3, 10), mat('#d9b95c'), 0, .15, 0));
+    broom.add(mesh(new THREE.CylinderGeometry(.05, .05, .04, 10), mat('#8a5a3a'), 0, .3, 0));
+    cleanKit.add(broom); cleanKit.userData.broom = broom;
+    const mop = new THREE.Group(); mop.position.set(.05, 0, .02); mop.rotation.z = -.15;
+    mop.add(mesh(new THREE.CylinderGeometry(.022, .022, 1.15, 6), mat('#9c7650'), 0, .66, 0));
+    for (let k = 0; k < 10; k++) { const st = mesh(new THREE.CylinderGeometry(.015, .015, .22, 4), mat('#efebe0'), Math.cos(k * .63) * .05, .11, Math.sin(k * .63) * .05); st.rotation.set(Math.sin(k * .63) * .35, 0, -Math.cos(k * .63) * .35); mop.add(st); }
+    cleanKit.add(mop); cleanKit.userData.mop = mop;
+    cleanKit.add(mesh(new THREE.CylinderGeometry(.17, .13, .28, 14), mat('#6f9fc0'), .55, .14, .2));
+    const wat = new THREE.Mesh(new THREE.CircleGeometry(.15, 14), new THREE.MeshBasicMaterial({ color: '#a9dcdc' })); wat.rotation.x = -Math.PI / 2; wat.position.set(.55, .27, .2); cleanKit.add(wat);
+    const handle = mesh(new THREE.TorusGeometry(.15, .01, 4, 12, Math.PI), mat('#4a4f55'), .55, .28, .2); cleanKit.add(handle);
+  })();
+  cleanKit.position.set(GH.x + 3.05, 0, GH.z + 1.6); cleanKit.rotation.y = -.35;
+  cleanKit.userData.kind = 'clean'; scene.add(cleanKit);
+  function cleanGreenhouse() {
+    if (!S.buildings.greenhouse) return;
+    if (S.ghDirt <= 1) { sfx.tap(); return toast('The greenhouse is already sparkling clean.'); }
+    const was = S.ghDirt; S.ghDirt = 0; updateGhLook(); save();
+    sfx.water(); setTimeout(() => sfx.morning(), 350);
+    const br = cleanKit.userData.broom, mp = cleanKit.userData.mop;
+    tween(1, k => { br.rotation.z = .2 + Math.sin(k * Math.PI * 4) * .35; mp.rotation.z = -.15 - Math.sin(k * Math.PI * 4 + 1) * .3; }, () => { br.rotation.z = .2; mp.rotation.z = -.15; });
+    for (let k = 0; k < 14; k++) setTimeout(() => burst(GH.clone().add(new THREE.Vector3((Math.random() - .5) * 4.6, .3 + Math.random() * 2.3, (Math.random() - .5) * 4.6)), '#ffffff', 5, { up: .5, size: .045, life: .8, grav: 0 }), k * 70);
+    toast('Swept, mopped and polished. The greenhouse sparkles!'); gainXP(was >= 4 ? 4 : 2);
+  }
 
   const compostBin = new THREE.Group();
   (function buildCompost() {
@@ -2348,13 +2411,10 @@
     $('#nightText').textContent = 'The farm rests under the stars.';
     $('#night').classList.add('show');
     setTimeout(() => {
-      const grown = []; let died = 0, heat = 0, cold = false;
+      const grown = []; let died = 0;
       const sm = { Spring: 1.4, Summer: 1.4, Autumn: 1, Winter: .4 }[prevSeason], winter = prevSeason === 'Winter', summer = prevSeason === 'Summer';
-      // the greenhouse stove burns 2 coins a night for each growing bed in winter
-      if (winter) {
-        const need = S.plots.filter(p => p.gh && !p.locked && p.stage >= 0 && !p.dead && !isReady(p)).length * 2;
-        if (need && S.coins >= need) { S.coins -= need; heat = need; } else if (need) cold = true;
-      }
+      // greenhouse glass gathers dust; after 4 nights it cuts the light, after 5 it's grimy
+      const ghMult = S.ghDirt >= 5 ? .5 : S.ghDirt >= 4 ? .8 : 1;
       S.plots.forEach((p, i) => {
         p.burnt = false;
         if (p.locked) { p.watered = false; return; }
@@ -2365,8 +2425,9 @@
         // slowed by sickness and tired soil. Ripe garlic left in the ground starts to split.
         if (isReady(p)) p.ripeN = (p.ripeN || 0) + 1;
         else {
-          const frozen = (!p.gh && winter) || (p.gh && winter && cold);
-          const inc = frozen ? 0 : (wet ? 1 : summer && !p.gh ? 0 : .4) * GROW_MULT[lvl] * (.6 + .4 * (p.soil ?? 80) / 100);
+          const frozen = !p.gh && winter;                       // the greenhouse grows in every season
+          const inc = frozen ? 0 : (wet ? 1 : summer && !p.gh ? 0 : .4) * GROW_MULT[lvl] * (.6 + .4 * (p.soil ?? 80) / 100) * (p.gh ? ghMult : 1);
+          if (p.gh && S.ghDirt >= 5) p.qual = (p.qual ?? 2) - .25;
           if (!wet && !frozen) p.qual = (p.qual ?? 2) - (summer && !p.gh ? .5 : .25);
           if (inc > 0) { p.stage = Math.min(V[p.v].nights, p.stage + inc); grown.push(i); if (isReady(p)) p.ripeN = 0; }
         }
@@ -2379,7 +2440,7 @@
           p.sick = Math.max(0, p.sick - 2); p.clearedN = (p.clearedN || 0) + 1;
         }
         // new pests sneak in (never on the first day)
-        if (!p.pest && !p.dead && S.day >= 2 && Math.random() < V[p.v].risk * (p.gh ? 1 : sm)) {
+        if (!p.gh && !p.pest && !p.dead && S.day >= 2 && Math.random() < V[p.v].risk * (p.gh ? 1 : sm)) {
           const v = V[p.v], pool = p.gh ? GH_PESTS : v.pests;
           let opts = pool.filter(x => !PESTS[x].rainy || S.rain); if (!opts.length) opts = pool;
           p.pest = opts[Math.floor(Math.random() * opts.length)];
@@ -2399,6 +2460,7 @@
       if (S.rain) S.plots.forEach(p => { if (!p.locked && !p.gh && p.stage >= 0 && !p.dead) p.watered = true; });
       if (S.buildings.compost) { const make = Math.min(2, Math.floor(S.scraps / 3)); S.scraps -= make * 3; S.compost += make; }
       refreshOrders(true);
+      if (S.buildings.greenhouse) { S.ghDirt++; updateGhLook(); }
       S.plots.forEach((_, i) => refreshPlot(i));
       grown.forEach(i => plotViews[i].holder.scale.setScalar(.01));   // hidden until the morning reveal
       const s = seasonInfo();
@@ -2407,7 +2469,7 @@
       $('#nightText').textContent = [
         died ? `A bed of garlic withered away overnight.` : unwell ? 'Some of the garlic looks unwell.' : '',
         S.rain ? 'Rain on the roof. The garlic gets watered for free today.' : 'A clear, bright morning.',
-        heat ? `The greenhouse stove burned ${heat} coins to keep the garlic warm.` : cold ? 'Not enough coins for the greenhouse stove: the garlic there went cold.' : '',
+        S.buildings.greenhouse && S.ghDirt === 4 ? 'The greenhouse glass is getting dusty. Time for a clean.' : S.buildings.greenhouse && S.ghDirt >= 5 ? 'The greenhouse is grimy, so its garlic is growing slowly. Grab the broom!' : '',
         s.season !== prevSeason && s.season === 'Winter' ? 'Frost settles in. Outdoor garlic rests until spring.' : '',
         s.season !== prevSeason && s.season === 'Summer' ? 'Summer heat: dry beds won\u2019t grow, so keep watering.' : '',
         evt ? 'But something stirs on the horizon\u2026' : ''].filter(Boolean).join(' ');
@@ -2570,6 +2632,7 @@
     if (t.kind === 'cat') return 'Pickle the cat';
     if (t.kind === 'terrarium') return 'Terrarium: your critter collection';
     if (t.kind === 'orders') return `Order board \u00b7 ${S.orders.length} request${S.orders.length === 1 ? '' : 's'}`;
+    if (t.kind === 'clean') return `Cleaning tools \u00b7 the greenhouse is ${ghWord().toLowerCase()}`;
     if (t.kind === 'compost') return `Compost bin \u00b7 ${S.compost} compost, ${S.scraps} scraps`;
     const p = S.plots[t.i];
     if (p.locked) return `Overgrown bed \u00b7 tap to clear for ${PRICE.clear} coins`;
@@ -2592,6 +2655,7 @@
     else if (t.kind === 'terrarium') enterTerra();
     else if (t.kind === 'orders') { sfx.tap(); openPanel(ordersHTML); }
     else if (t.kind === 'compost') { sfx.tap(); openPanel(compostHTML); }
+    else if (t.kind === 'clean') cleanGreenhouse();
   }
 
   // Mouse: left-drag moves around, right-drag (or Shift+drag) turns, wheel zooms.
@@ -2745,7 +2809,7 @@
     });
     if (!reduced) {
       plotViews.forEach((v, i) => {
-        v.holder.rotation.z = Math.sin(t * 1.3 + i) * .025;
+        v.holder.rotation.z = v.frozen ? 0 : Math.sin(t * 1.3 + i) * .025;     // frozen plants hold still
       });
       trees.forEach((tr, i) => { tr.rotation.z = Math.sin(t * .8 + i) * .015; });
       catTail.rotation.z = .6 + Math.sin(t * 2.2) * .35;
@@ -2766,6 +2830,11 @@
       if (u.life <= 0) { scene.remove(p); parts.splice(k, 1); }
     }
     updateBugs(dt, t); updateCritters(dt, t); keyCamera(dt); placeCamera(dt);
+    // frost twinkles on frozen beds
+    if (Math.random() < dt * 3) {
+      const fr = plotViews.filter(v => v.frozen);
+      if (fr.length) { const v = fr[Math.floor(Math.random() * fr.length)]; burst(v.g.position.clone().add(new THREE.Vector3((Math.random() - .5) * 1.1, .35 + Math.random() * .45, (Math.random() - .5) * 1.1)), '#ffffff', 1, { up: .2, size: .022, life: .6, grav: 0 }); }
+    }
     // see-through circle around the bed being inspected
     CUT.uCut.value += ((inspecting !== null && inspecting !== 'terra' ? 1 : 0) - CUT.uCut.value) * Math.min(1, dt * 5);
     if (CUT.uCut.value > .001 && viewLock) {
