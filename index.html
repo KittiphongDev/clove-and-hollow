@@ -982,6 +982,7 @@
     if (p.locked || p.stage < 0) return;
     const vs = visStage(p), look = lookLevel(p);
     const size = vr.size * (vs >= 1 && vs <= 3 ? .7 + .3 * p.stage / vr.nights : 1);
+    if (inspecting === i) setTimeout(() => bugs.forEach((b, k) => { if (b.userData.type === 'aphid') placeBug(b, k, bugs.length); }));
     OFFS.forEach(([ox, oz], k) => {
       const m = makeGarlic(vs, i * 10 + k, vr, look);
       m.position.set(ox, 0, oz); m.rotation.y = hash(i * 4 + k) * 6; m.scale.setScalar(size);
@@ -1121,7 +1122,7 @@
     <li><b>Pick a tool</b> at the bottom, then <b>tap a bed</b>: a garlic card plants it, the can waters, the basket harvests, the magnifying glass inspects.</li>
     <li>There are no labels on the beds. <b>Read the plants:</b> dark soil is watered, bigger plants have grown, yellow drooping leaves with a bulb showing mean it’s ready.</li>
     <li>Garlic grows a full step each watered night, and a little (0.4) on dry nights. Rain waters everything.</li>
-    <li><b>Bugs hide.</b> Inspect beds to find and squish them. Left alone they make the garlic sick (spotted, yellow), then very sick (brown, drooping), and finally it withers. Sick garlic grows slower and gives fewer bulbs.</li>
+    <li><b>Bugs hide.</b> Inspect beds to find and squish them. A bed with pests can\u2019t be harvested. Left alone they make the garlic sick (spotted, yellow), then very sick (brown, drooping), and finally it withers. Sick garlic grows slower and gives fewer bulbs.</li>
     <li><b>Rare critters</b> sometimes visit a bed while you inspect it. Switch to the net to catch them for the <b>terrarium</b> by the barn.</li>
     <li>The <b>handbook</b> (book button) shows every garlic’s stages and the pests that attack it.</li>
     <li><b>Wild weather</b> is forecast a day ahead. Build protection at the barn.</li>
@@ -1261,6 +1262,7 @@
       p.watered = true; sfx.water(); splash(i); refreshPlot(i);
     } else {
       if (p.stage < 0) return hint('Nothing to harvest here.');
+      if (p.pest && !p.dead) return hint('Something is crawling on these plants. Inspect the bed and clear the pests before harvesting.');
       if (p.dead) { sfx.pop(); pullUp(i); resetBed(p); refreshPlot(i); toast('You pull up the withered plants. The bed is ready again.'); }
       else if (isReady(p) || earlyTap === i) { earlyTap = null; harvest(i, !isReady(p)); return; }
       else {
@@ -1438,14 +1440,16 @@
       const leaves = plant ? plant.children.filter(leafOf) : [];
       if (leaves.length) {
         const leaf = leaves[Math.floor(k / 2) % leaves.length], len = leaf.geometry.parameters.height;
+        const sc = leaf.getWorldScale(new THREE.Vector3()).x || 1;
         const f = .15 + ((k * 37) % 10) / 10 * .6, side = (k >> 2) % 2 ? -1 : 1;
-        const wp = leaf.localToWorld(new THREE.Vector3((((k * 13) % 5) / 5 - .4) * .045, len * f, side * .012));
-        b.position.copy(v.g.worldToLocal(wp));
-        const q = v.g.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(leaf.getWorldQuaternion(new THREE.Quaternion()));
-        b.quaternion.copy(q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(side * Math.PI / 2, 0, 0))));
+        leaf.add(b);                                                   // rides the leaf as it sways
+        b.scale.setScalar(1 / sc);                                     // …but keeps its own size
+        b.position.set((((k * 13) % 5) / 5 - .4) * .045, len * f, side * (.007 + .016 / sc));   // resting on the surface, not inside it
+        b.rotation.set(side * Math.PI / 2, 0, 0); b.rotateY(((k * 7) % 6) - 3);
       } else {
+        if (b.parent !== v.g) v.g.add(b);
         const [cx, cz] = OFFS[k % 4], a = Math.random() * 6.28;
-        b.position.set(cx + Math.cos(a) * .16, .23, cz + Math.sin(a) * .16); b.rotation.y = a;
+        b.scale.setScalar(1); b.position.set(cx + Math.cos(a) * .16, .23, cz + Math.sin(a) * .16); b.rotation.set(0, a, 0);
       }
     } else if (d.type === 'thrips') {
       const [x, z] = soilSpot(); b.position.set(x, .232, z);
