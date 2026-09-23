@@ -217,10 +217,16 @@
     position: fixed; inset: 0; background: rgba(40,32,28,.35); display: grid; place-items: center;
     grid-template-columns: minmax(0, 1fr); padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20;
   }
-  .panel { width: min(420px, 100%); max-width: 100%; min-width: 0; padding: 18px 18px 20px; position: relative; max-height: 90%; overflow: auto; }
+  .panel { width: min(420px, 100%); max-width: 100%; min-width: 0; padding: 0; position: relative; max-height: 90%; overflow: hidden; display: flex; flex-direction: column; }
+  .phead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; padding: 14px 12px 8px 18px; flex: none; border-bottom: 1.5px solid transparent; transition: border-color .15s, box-shadow .15s; }
+  .phead.lifted { border-bottom-color: #e3d7bf; box-shadow: 0 4px 10px -8px rgba(61,48,42,.5); }
+  .ptitle { flex: 1; min-width: 0; padding-top: 4px; }
+  .phead .tabs { width: 100%; margin: 4px 0 -8px; }
+  .pbody { overflow-y: auto; padding: 8px 18px 20px; min-height: 0; overscroll-behavior: contain; }
+  .pbody > :first-child { margin-top: 0; }
   .panel h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; text-wrap: balance; }
   .panel p { margin: 0 0 12px; color: var(--ink-soft); line-height: 1.45; }
-  .panel .close { position: absolute; top: 10px; right: 10px; border: 0; background: none; font-size: 22px; width: 36px; height: 36px; border-radius: 10px; }
+  .panel .close { position: static; flex: none; border: 0; background: none; font-size: 22px; width: 36px; height: 36px; border-radius: 10px; }
   .panel .close:hover { background: var(--paper-2); }
   .row {
     display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1.5px dashed #d6c8ad;
@@ -1190,7 +1196,24 @@
     panelRender = render; panel.classList.toggle('wide', !!wide); renderPanel(); backdrop.hidden = false; tipEl.hidden = true;
     setTimeout(() => panel.querySelector('button:not(.close):not([disabled])')?.focus(), 30);
   }
-  function renderPanel() { if (panelRender) { panel.innerHTML = `<button class="close" aria-label="Close">×</button>` + panelRender(); } }
+  // every menu: a fixed header (title, tabs, close) over a scrolling body that keeps its place between updates
+  function renderPanel() {
+    if (!panelRender) return;
+    const oldBody = panel.querySelector('.pbody'), keep = oldBody ? oldBody.scrollTop : 0;
+    const tmp = document.createElement('div'); tmp.innerHTML = panelRender();
+    const h2 = tmp.querySelector('h2'), tabs = tmp.querySelector('.tabs');
+    const head = document.createElement('div'); head.className = 'phead';
+    const title = document.createElement('div'); title.className = 'ptitle';
+    if (h2) title.appendChild(h2);
+    head.appendChild(title);
+    head.insertAdjacentHTML('beforeend', '<button class="close" aria-label="Close">×</button>');
+    if (tabs) head.appendChild(tabs);
+    const body = document.createElement('div'); body.className = 'pbody';
+    while (tmp.firstChild) body.appendChild(tmp.firstChild);
+    panel.replaceChildren(head, body);
+    body.scrollTop = keep;
+    body.addEventListener('scroll', () => head.classList.toggle('lifted', body.scrollTop > 2), { passive: true });
+  }
   function closePanel() { backdrop.hidden = true; panelRender = null; canvas.focus(); }
   backdrop.addEventListener('click', e => { if (e.target === backdrop || e.target.closest('.close')) closePanel(); });
   panel.addEventListener('click', e => {
