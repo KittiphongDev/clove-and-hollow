@@ -113,6 +113,12 @@
   .camctl { position: fixed; right: 16px; top: 50%; transform: translateY(-50%); display: grid; gap: 2px; padding: 5px; z-index: 5; }
   .camctl button { width: 40px; height: 40px; border: 0; background: none; border-radius: 10px; display: grid; place-items: center; }
   .camctl button:hover { background: var(--paper-2); }
+  .camctl .admin { border-top: 1.5px dashed #d6c8ad; border-radius: 0 0 10px 10px; margin-top: 2px; }
+  .camctl .admin svg { stroke: var(--garlic); }
+  .adm { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  .admrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px dashed #e3d7bf; }
+  .admrow > span { flex: 1; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; min-width: 0; }
+  .admstat { font-size: 13px; color: var(--ink-soft); margin: 2px 0 0; }
   .camctl button:focus-visible { outline: 3px solid var(--garlic); }
   .camctl svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   @media (max-width: 640px) { .camctl { top: calc(128px + env(safe-area-inset-top, 0px)); transform: none; right: 12px; padding: 3px; } .camctl button { width: 34px; height: 34px; } .camctl svg { width: 19px; height: 19px; } .camctl #camIn, .camctl #camOut { display: none; } }
@@ -343,6 +349,7 @@
   <button id="camR" aria-label="Turn right" title="Turn right"><svg viewBox="0 0 24 24"><path d="M15 7h4V3"/><path d="M18.5 7A8 8 0 1 0 20 13"/></svg></button>
   <button id="camAll" aria-label="View the whole island" title="Whole island (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><ellipse cx="12" cy="13" rx="5" ry="2.5"/><path d="M12 7v4"/></svg></button>
   <button id="camHome" aria-label="Back to the field" title="Back to the field (R)"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/></svg></button>
+  <button id="camAdmin" class="admin" aria-label="Admin tools" title="Admin tools"><svg viewBox="0 0 24 24"><path d="M14.5 4.5a4.5 4.5 0 0 0-5.3 5.9l-5.4 5.4a1.8 1.8 0 0 0 2.6 2.6l5.4-5.4a4.5 4.5 0 0 0 5.9-5.3l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="tip" hidden></div>
@@ -1336,6 +1343,7 @@
       S.coins -= u.price; S.upgrades[id] = true; showUpgrades(id); sfx.pop(); sfx.morning();
       toast(`${u.name} built! Your farm is safe from ${EVENTS[u.stops].name.toLowerCase()}s.`);
     },
+    adm(arg) { adminDo(arg); },
     sound() { S.sound = !S.sound; if (S.sound) sfx.tap(); },
     reset() {
       if (!resetArmed) { resetArmed = true; setTimeout(() => { resetArmed = false; renderPanel(); }, 4000); return; }
@@ -2455,6 +2463,111 @@
       <div class="row">${ICON[id === 'greenhouse' ? 'gh' : 'compost']('i lg')}<div class="what"><b>${b.name}</b><small>${b.note}</small></div>
         <div class="acts">${S.buildings[id] ? '<span class="done">Built</span>' : S.level < b.level ? `<span class="lockt">${ICON.lock()} Level ${b.level}</span>` : `<button class="btn primary" data-act="build" data-arg="${id}" ${S.coins < b.price ? 'disabled' : ''}>${ICON.coin()} ${b.price}</button>`}</div></div>`).join('');
   const GROW_NOTE = `<p class="note"><b>Growing well.</b> Plant in <b>autumn</b> for the best bulbs. Winter frost stops outdoor growth, and in summer a dry bed doesn\u2019t grow at all. Quality stars (1\u20133) come from watering on time, healthy plants, rich soil and harvesting soon after it ripens: yellow drooping leaves mean ready, and a bulb that splits open means you waited too long.</p>`;
+
+  // ================= ADMIN TOOLS =================
+  // Testing shortcuts. Everything here saves like normal play.
+  const admBtn = (arg, label, primary) => `<button class="btn mini${primary ? ' primary' : ''}" data-act="adm" data-arg="${arg}">${label}</button>`;
+  const outdoorBeds = () => bedsWhere(p => p.stage >= 0 && !p.dead && !p.gh).map(([, i]) => i);
+  const adminHTML = () => {
+    const si = seasonInfo();
+    return `<h2>Admin tools</h2>
+    <p class="note">Testing shortcuts. Changes save like normal play. Reset the whole farm from the ? menu.</p>
+    <h3 class="sub">Coins and items</h3>
+    <div class="adm">${admBtn('coins:50', '+50 coins')}${admBtn('coins:500', '+500 coins')}${admBtn('cloves', '+12 cloves of each')}${admBtn('bulbs:1', '+5 \u2605 bulbs each')}${admBtn('bulbs:2', '+5 \u2605\u2605 each')}${admBtn('bulbs:3', '+5 \u2605\u2605\u2605 each')}${admBtn('compost', '+5 compost')}${admBtn('scraps', '+9 scraps')}</div>
+    <h3 class="sub">Level and XP</h3><p class="admstat">Level ${S.level} \u00b7 ${S.xp}/${xpNeed(S.level)} XP</p>
+    <div class="adm">${admBtn('xp:50', '+50 XP')}${admBtn('level', '+1 level')}${admBtn('maxlevel', 'Jump to level 8')}${admBtn('unlockall', 'Unlock everything', true)}</div>
+    <h3 class="sub">Time and weather</h3><p class="admstat">${si.season} ${si.day}, year ${si.year} \u00b7 ${S.rain ? 'rainy' : 'dry'}${S.forecast ? ' \u00b7 forecast: ' + EVENTS[S.forecast].name : ''}</p>
+    <div class="adm">${admBtn('nextday', 'Next day (sleep)', true)}${SEASONS.map(n => admBtn('season:' + n, n)).join('')}${admBtn('rain', S.rain ? 'Stop rain' : 'Make it rain')}</div>
+    <div class="adm">${admBtn('evt:fire', 'Wildfire now')}${admBtn('evt:storm', 'Hailstorm now')}${admBtn('evt:tornado', 'Tornado now')}${admBtn('forecast', 'Random forecast')}</div>
+    <h3 class="sub">Beds</h3>
+    <div class="adm">${admBtn('grow', '+1 night of growth')}${admBtn('ready', 'Ripen everything')}${admBtn('overripe', 'Make ripe beds split')}${admBtn('water', 'Water all')}${admBtn('beds', 'Unlock all beds')}${admBtn('richsoil', 'Rich soil everywhere')}${admBtn('tiredsoil', 'Tire all soil')}${admBtn('clearbeds', 'Clear all beds')}${admBtn('ghdirt', 'Make greenhouse grimy')}</div>
+    <h3 class="sub">Pests</h3>
+    ${Object.entries(PESTS).filter(([, P]) => !P.indoor).map(([id, P]) => `<div class="admrow"><span>${ICON[id]()} ${P.name}</span>${admBtn('pest:' + id, 'One bed')}${admBtn('pestall:' + id, 'All beds')}</div>`).join('')}
+    <div class="adm">${admBtn('sicker', 'Worsen sickness')}${admBtn('nopests', 'Remove all pests')}</div>
+    <h3 class="sub">Critters</h3>
+    ${Object.entries(CRITTERS).map(([id, C]) => `<div class="admrow"><span>${critterSVG(id, true)} ${C.name}</span>${admBtn('spawn:' + id, 'Spawn')}${admBtn('give:' + id, 'Give')}</div>`).join('')}
+    <div class="adm">${admBtn('giveall', 'Give one of each')}</div>
+    <h3 class="sub">Orders</h3>
+    <div class="adm">${admBtn('order', 'New order')}${admBtn('fillorders', 'Add bulbs for every order')}${admBtn('noorders', 'Clear orders')}</div>`;
+  };
+  function refreshAll() { S.plots.forEach((_, i) => refreshPlot(i)); }
+  function giveCritter(id) {
+    S.bugbook[id] = (S.bugbook[id] || 0) + 1;
+    if (shownTotal() < TERRA_CAP) S.display[id] = shown(id) + 1;
+  }
+  function adminPest(type, all) {
+    const beds = outdoorBeds();
+    if (!beds.length) return toast('Plant something outdoors first.');
+    const list = all ? beds : [beds.includes(inspecting) ? inspecting : beds[Math.floor(Math.random() * beds.length)]];
+    list.forEach(i => { const p = S.plots[i], [a, b] = PESTS[type].count; p.pest = type; p.pestN = a + Math.floor(Math.random() * (b - a + 1)); });
+    toast(`${PESTS[type].name} on ${all ? 'every planted bed' : 'bed ' + (list[0] + 1)}. Inspect to find them.`);
+    if (list.includes(inspecting)) { const i = inspecting; exitInspect(); enterInspect(i); }
+  }
+  function adminSpawnCritter(id) {
+    const beds = outdoorBeds();
+    const i = beds.includes(inspecting) ? inspecting : beds[0];
+    if (i === undefined) return toast('Plant something outdoors first: critters visit planted beds.');
+    closePanel(); S.plots[i].critterDay = S.day;          // no random critter on top of this one
+    if (inspecting !== i) { exitInspect(); enterInspect(i); }
+    insMode = 'net';
+    setTimeout(() => {
+      if (inspecting !== i) return;
+      const c = makeCritter(id); c.userData.life = 30; plotViews[i].g.add(c); bedCritters.push(c); c.position.set(0, BED_BOX.floor, 0);
+      burst(c.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .3, 0)), '#fff2a8', 10, { up: 1, size: .03, life: .8 });
+      toast(`A ${CRITTERS[id].name} appeared. The net is ready!`); renderInspect();
+    }, 700);
+  }
+  function adminDo(arg) {
+    const [cmd, val] = String(arg).split(':');
+    const planted = () => S.plots.filter(p => !p.locked && p.stage >= 0 && !p.dead);
+    switch (cmd) {
+      case 'coins': S.coins += +val; sfx.coin(); break;
+      case 'cloves': VARIETIES.forEach(v => { S.cloves[v.id] += 12; }); break;
+      case 'bulbs': VARIETIES.forEach(v => { S.bulbs[v.id][+val] += 5; }); break;
+      case 'compost': S.compost += 5; break;
+      case 'scraps': S.scraps += 9; break;
+      case 'xp': gainXP(50); break;
+      case 'level': gainXP(xpNeed(S.level) - S.xp); break;
+      case 'maxlevel': while (S.level < 8) gainXP(xpNeed(S.level) - S.xp); break;
+      case 'unlockall':
+        while (S.level < 8) gainXP(xpNeed(S.level) - S.xp);
+        Object.keys(S.upgrades).forEach(k => { S.upgrades[k] = true; });
+        Object.keys(S.buildings).forEach(k => { S.buildings[k] = true; });
+        S.plots.forEach(p => { p.locked = false; });
+        showUpgrades(); showBuildings(); refreshAll(); toast('Everything unlocked.'); break;
+      case 'nextday': closePanel(); sleep(); return;
+      case 'season': {
+        const si = seasonInfo(), idx = SEASONS.indexOf(val);
+        S.day = (si.year - 1) * SEASON_LEN * 4 + idx * SEASON_LEN + 1; refreshAll(); toast(`It\u2019s now ${val}.`); break;
+      }
+      case 'rain': S.rain = !S.rain; if (S.rain) planted().forEach(p => { if (!p.gh) p.watered = true; }); refreshAll(); break;
+      case 'evt':
+        if (sleeping) return toast('Wait for the current event to finish.');
+        closePanel(); exitInspect(); sleeping = true; runEvent(val, () => { sleeping = false; }); return;
+      case 'forecast': { const k = Object.keys(EVENTS); S.forecast = k[Math.floor(Math.random() * k.length)]; announceForecast(); break; }
+      case 'grow': planted().forEach(p => { if (!isReady(p)) p.stage = Math.min(V[p.v].nights, p.stage + 1); if (isReady(p)) p.ripeN = p.ripeN || 0; }); S.plots.forEach((_, i) => refreshPlot(i, 'grow')); break;
+      case 'ready': planted().forEach(p => { p.stage = V[p.v].nights; p.ripeN = 0; }); refreshAll(); break;
+      case 'overripe': planted().forEach(p => { if (isReady(p)) p.ripeN = 3; }); refreshAll(); break;
+      case 'water': planted().forEach(p => { p.watered = true; }); refreshAll(); break;
+      case 'beds': S.plots.forEach(p => { if (!p.gh || S.buildings.greenhouse) p.locked = false; }); refreshAll(); break;
+      case 'richsoil': S.plots.forEach(p => { p.soil = 100; }); refreshAll(); break;
+      case 'tiredsoil': S.plots.forEach(p => { p.soil = 15; }); refreshAll(); break;
+      case 'clearbeds': exitInspect(); S.plots.forEach(p => { if (!p.locked) resetBed(p); }); refreshAll(); break;
+      case 'ghdirt': S.ghDirt = 5; updateGhLook(); break;
+      case 'pest': adminPest(val, false); break;
+      case 'pestall': adminPest(val, true); break;
+      case 'sicker': S.plots.forEach(p => { if (p.pest) p.sick += 3; }); refreshAll(); toast('Infested beds got sicker.'); break;
+      case 'nopests': S.plots.forEach(p => { p.pest = null; p.pestN = 0; p.sick = 0; }); if (inspecting !== null && inspecting !== 'terra') { const i = inspecting; exitInspect(); enterInspect(i); } refreshAll(); break;
+      case 'spawn': adminSpawnCritter(val); return;
+      case 'give': giveCritter(val); buildTerrarium(); toast(`${CRITTERS[val].name} added to your collection.`); break;
+      case 'giveall': Object.keys(CRITTERS).forEach(giveCritter); buildTerrarium(); break;
+      case 'order': S.orders.push(newOrder()); updateBoard(); break;
+      case 'fillorders': S.orders.forEach(o => { S.bulbs[o.v][o.star] += o.n; }); break;
+      case 'noorders': S.orders = []; updateBoard(); break;
+    }
+    sfx.tap();
+  }
+  $('#camAdmin').addEventListener('click', () => { sfx.tap(); openPanel(adminHTML, true); });
 
   // ================= SLEEP =================
   let sleeping = false;
