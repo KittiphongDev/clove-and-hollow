@@ -177,13 +177,22 @@
   .rar.r1 { background: #e6efe0; color: #45623a; } .rar.r2 { background: #dfeef2; color: #2f6272; } .rar.r3 { background: #ebe0f2; color: #6c4581; }
   .rar.r4 { background: #f6e3b0; color: #7a5a14; } .rar.r5 { background: linear-gradient(90deg, #f6dc8a, #fff1b0); color: #6b4a10; }
   .crit-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .keepers { display: grid; gap: 6px; max-height: 32vh; overflow-y: auto; }
+  .keepers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 24vh; overflow-y: auto; }
+  .ttabs { display: flex; gap: 6px; align-items: center; }
+  .ttabs [role="tab"] { flex: 1; min-width: 0; border: 2px solid var(--edge); border-radius: 12px; background: var(--paper-2); padding: 5px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttabs [role="tab"] b { color: var(--garlic); margin-left: 3px; }
+  .ttabs [role="tab"][aria-selected="true"] { background: var(--garlic); color: #fff; }
+  .ttabs [role="tab"][aria-selected="true"] b { color: #fff; }
+  .btn.icon.mini { padding: 4px 7px; }
+  .btn.icon.mini svg { width: 18px; height: 18px; }
+  .fold { flex: none; }
   .keepers h4 { margin: 2px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); display: flex; justify-content: space-between; }
   .keepers h4 span { color: var(--ink); font-variant-numeric: tabular-nums; }
   .keep { display: flex; align-items: center; gap: 8px; border: 1.5px solid #d6c8ad; background: #fff; border-radius: 12px; padding: 4px 6px 4px 8px; }
   .keep .i { width: 24px; height: 24px; }
   .keep span { flex: 1; display: flex; gap: 6px; align-items: baseline; }
   .keep small { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .keep span { min-width: 0; } .keep b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
   body.inspecting .hud-bottom, body.inspecting .camctl { display: none; }
   @media (max-width: 640px) { .stages { grid-template-columns: repeat(3, 1fr); } .facts { grid-template-columns: 1fr; } }
   .lvrow { display: flex; align-items: center; gap: 6px; }
@@ -1695,6 +1704,8 @@
     if (act === 'done') return exitInspect();
     if (act === 'book') { hbTab = 'critters'; sfx.tap(); return openPanel(handbookHTML, true); }
     if (act === 'swat' || act === 'net') { insMode = act === 'net' && insMode === 'net' ? 'swat' : act; sfx.tap(); return renderInspect(); }
+    if (act === 'tmin') { terraMin = !terraMin; sfx.tap(); return renderTerra(); }
+    if (act === 'ttab') { terraTab = b.dataset.id === 'store' ? 'store' : 'show'; sfx.tap(); return renderTerra(); }
     if (act === 'store' || act === 'show') {
       const id = b.dataset.id; if (!CRITTERS[id]) return;
       if (act === 'store' && shown(id) > 0) { S.display[id] = shown(id) - 1; toast(`The ${CRITTERS[id].name} is resting in a storage jar.`); }
@@ -2151,21 +2162,30 @@
       jarShelf.add(jar);
     });
   }
-  const chip = (id, n, act, label, off) => `<div class="keep">${critterSVG(id, true)}<span><b>${CRITTERS[id].name}</b><small>\u00d7${n}</small></span>
-      <button class="btn mini" data-ins="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${label}</button></div>`;
+  // compact card: one tab at a time, small tiles, and it can fold away to just its header
+  let terraTab = 'show', terraMin = false;
+  const tile = (id, n, act, label, off) => `<div class="keep">${critterSVG(id, true)}<span><b>${CRITTERS[id].name}</b><small>\u00d7${n}</small></span>
+      <button class="btn mini" data-ins="${act}" data-id="${id}" ${off ? 'disabled' : ''} aria-label="${label} ${CRITTERS[id].name}">${label}</button></div>`;
   function renderTerra() {
     const el = $('#inspect'); el.hidden = false;
     const ids = Object.keys(CRITTERS), have = ids.filter(id => S.bugbook[id]);
     const onShow = ids.filter(id => shown(id) > 0), inJars = ids.filter(id => stored(id) > 0), full = shownTotal() >= TERRA_CAP;
-    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${have.length} of ${ids.length} species found</small></div><button class="btn primary" data-ins="done">Done</button></header>` +
-      (have.length ? `
-      <section class="keepers"><h4>In the terrarium <span>${shownTotal()}/${TERRA_CAP}</span></h4>
-        ${onShow.length ? onShow.map(id => chip(id, shown(id), 'store', 'Store')).join('') : '<p class="how">Nothing on show. Move a critter in from storage.</p>'}</section>
-      <section class="keepers"><h4>Storage jars <span>${inJars.reduce((a, id) => a + stored(id), 0)}</span></h4>
-        ${inJars.length ? inJars.map(id => chip(id, stored(id), 'show', 'Show', full)).join('') : '<p class="how">Empty. Stored critters wait here in jars on the shelf below.</p>'}
-        ${full && inJars.length ? '<p class="how">The terrarium is full. Store a critter to make room.</p>' : ''}</section>`
-        : `<p class="how">Empty for now. Inspect beds, and when a rare critter shows up, switch to the net.</p>`) +
-      `<div><button class="btn mini" data-ins="book">See all critters in the handbook</button></div>`;
+    const nStored = inJars.reduce((a, id) => a + stored(id), 0);
+    const fold = `<button class="btn icon mini fold" data-ins="tmin" aria-label="${terraMin ? 'Show the critter list' : 'Hide the critter list'}" aria-expanded="${!terraMin}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${terraMin ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>`;
+    let body = '';
+    if (!terraMin) {
+      body = !have.length ? `<p class="how">Empty for now. Inspect beds, and when a rare critter shows up, switch to the net.</p>` : `
+      <div class="ttabs" role="tablist">
+        <button role="tab" data-ins="ttab" data-id="show" aria-selected="${terraTab === 'show'}">In the terrarium <b>${shownTotal()}/${TERRA_CAP}</b></button>
+        <button role="tab" data-ins="ttab" data-id="store" aria-selected="${terraTab === 'store'}">Storage jars <b>${nStored}</b></button>
+        <button class="btn icon mini" data-ins="book" aria-label="See all critters in the handbook" title="Handbook">${ICON.book()}</button>
+      </div>
+      <div class="keepers">${terraTab === 'show'
+        ? (onShow.length ? onShow.map(id => tile(id, shown(id), 'store', 'Store')).join('') : '<p class="how">Nothing on show. Move a critter in from storage.</p>')
+        : (inJars.length ? inJars.map(id => tile(id, stored(id), 'show', 'Show', full)).join('') : '<p class="how">Empty. Stored critters wait in jars on the shelf below.</p>')}</div>
+      ${terraTab === 'store' && full && inJars.length ? '<p class="how">The terrarium is full. Store a critter to make room.</p>' : ''}`;
+    }
+    el.innerHTML = `<header>${ICON.jar('i lg')}<div class="t"><b>Terrarium</b><small>${shownTotal()}/${TERRA_CAP} on show \u00b7 ${nStored} stored \u00b7 ${have.length}/${ids.length} species</small></div>${fold}<button class="btn primary" data-ins="done">Done</button></header>` + body;
   }
   function enterTerra() {
     if (inspecting !== null) return;
@@ -2786,6 +2806,7 @@
   $('#loading').remove();
   if (S.day === 1 && S.harvested === 0 && S.plots.every(p => p.stage < 0)) setTimeout(() => toast('Welcome to Clove & Hollow. Plant your first cloves in the front beds.'), 600);
 
+  let viewLift = 0;
   const clock = new THREE.Clock(); let rainMix = S.rain ? 1 : 0, stormMix = 0;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function frame() {
@@ -2830,6 +2851,11 @@
       if (u.life <= 0) { scene.remove(p); parts.splice(k, 1); }
     }
     updateBugs(dt, t); updateCritters(dt, t); keyCamera(dt); placeCamera(dt);
+    const sheet = inspecting !== null ? $('#inspect') : null;
+    const lift = sheet && !sheet.hidden ? Math.min(sheet.offsetHeight * .55, innerHeight * .3) : 0;
+    viewLift += (lift - viewLift) * Math.min(1, dt * 8);
+    if (viewLift > .5) camera.setViewOffset(innerWidth, innerHeight, 0, viewLift, innerWidth, innerHeight);
+    else if (camera.view && camera.view.enabled) camera.clearViewOffset();
     // frost twinkles on frozen beds
     if (Math.random() < dt * 3) {
       const fr = plotViews.filter(v => v.frozen);
