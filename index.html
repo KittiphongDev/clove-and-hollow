@@ -78,7 +78,26 @@
     box-shadow: 0 4px 0 rgba(61,48,42,.85); padding: 8px 14px; font-weight: 600; font-size: 15px;
     display: inline-flex; align-items: center; gap: 7px; transition: transform .08s, box-shadow .08s;
   }
-  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(61,48,42,.85); }
+  .btn:active { transform: translateY(3px) scale(.97); box-shadow: 0 1px 0 rgba(61,48,42,.85); }
+  /* springy press on every tappable control */
+  .seed, .act, .stk, .cday, .seg, .mode, .tab, .camctl button, .keep .btn, .farm-card { transition: transform .16s cubic-bezier(.3, 1.7, .5, 1), background .15s; }
+  .seed:active, .stk:active, .cday:active, .seg:active, .mode:active, .tab:active, .camctl button:active { transform: scale(.9); }
+  .act:active { transform: translateY(3px) scale(.95); }
+  .farm-card:active { transform: scale(.97); }
+  .pop { animation: pop .38s cubic-bezier(.3, 1.8, .5, 1); }
+  @keyframes pop { 0% { transform: translateY(-5px) scale(.85); } 55% { transform: translateY(-7px) scale(1.1); } 100% { transform: translateY(-5px) scale(1); } }
+  .pop svg { animation: wiggle .45s ease-in-out; }
+  @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 60% { transform: rotate(9deg); } }
+  .bump { animation: bump .45s cubic-bezier(.3, 1.8, .5, 1); }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.16); background: #fff3c4; } 100% { transform: scale(1); } }
+  .backdrop:not([hidden]) { animation: fadeIn .18s ease-out; }
+  .backdrop:not([hidden]) .panel { animation: panelIn .3s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes fadeIn { from { opacity: 0; } }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+  .cday.fresh svg { animation: stickIn .42s cubic-bezier(.3, 1.9, .5, 1); }
+  @keyframes stickIn { 0% { transform: scale(0) rotate(-40deg); } 70% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+  .alert.show { animation: alertIn .4s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes alertIn { from { transform: translate(-50%, -50%) scale(.7); } }
   .btn:focus-visible, .seed:focus-visible, .act:focus-visible { outline: 3px solid var(--garlic); outline-offset: 2px; }
   .btn svg { width: 20px; height: 20px; }
   .btn.sleep { background: #3f4a6b; color: #fdf4dc; }
@@ -292,7 +311,8 @@
     font-weight: 500; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 15;
     max-width: calc(100% - 32px); text-align: center;
   }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); animation: toastIn .38s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes toastIn { from { transform: translate(-50%, -14px) scale(.9); } }
   .tip {
     position: fixed; pointer-events: none; background: rgba(61,48,42,.9); color: #fdf6e6; font-size: 13px;
     padding: 4px 9px; border-radius: 8px; white-space: nowrap; transform: translate(14px, 14px); z-index: 12;
@@ -337,6 +357,7 @@
     .btn.sleep .lbl { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
+    .pop, .pop svg, .bump, .cday.fresh svg, .backdrop:not([hidden]), .backdrop:not([hidden]) .panel, .toast.show, .alert.show { animation: none !important; }
     .float { animation-duration: .01s; }
     .night { transition: none; }
   }
@@ -1628,7 +1649,11 @@
     const f = S.forecast && EVENTS[S.forecast];
     $('#todayStk').innerHTML = S.stickers[S.day] ? STICKERS[S.stickers[S.day]][1]('i') : '';
     $('#weather').innerHTML = f ? (S.upgrades[f.up] ? `${ICON[S.forecast]()} ${f.name} risk <span class="done">(safe)</span>` : `<span class="warn">${ICON[S.forecast]()} ${f.name} risk</span>`) : (S.rain ? 'Rainy' : 'Sunny');
-    $('#coins').textContent = S.coins; $('#cloves').textContent = sum(S.cloves); $('#bulbs').textContent = bulbTotal();
+    [['#coins', S.coins], ['#cloves', sum(S.cloves)], ['#bulbs', bulbTotal()]].forEach(([id, v]) => {
+      const el = $(id), chip = el.parentNode;
+      if (el.dataset.seen && el.textContent !== String(v)) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+      el.textContent = v; el.dataset.seen = 1;
+    });
     $('#lv').textContent = 'Lv ' + S.level; $('#xpfill').style.width = Math.min(100, S.xp / xpNeed(S.level) * 100) + '%';
     $('#xptxt').textContent = `${S.xp}/${xpNeed(S.level)} XP`; $('#compostCt').textContent = S.compost;
     $('#wfill').style.height = (S.water / WATER_MAX * 100) + '%'; $('#wfill').parentNode.classList.toggle('empty', S.water < 1);
@@ -1636,7 +1661,11 @@
     renderSeeds();
     document.querySelectorAll('.act.tool').forEach(b => b.setAttribute('aria-pressed', S.tool === b.dataset.tool));
   }
-  function setTool(t, keep) { S.tool = S.tool === t && !keep ? null : t; sfx.tap(); updateHUD(); save(); }
+  function setTool(t, keep) {
+    S.tool = S.tool === t && !keep ? null : t; sfx.tap(); updateHUD(); save();
+    const on = document.querySelector('.seed[aria-pressed="true"], .act.tool[aria-pressed="true"]');
+    if (on) { on.classList.remove('pop'); void on.offsetWidth; on.classList.add('pop'); }
+  }
   $('#seeds').addEventListener('click', e => {
     const b = e.target.closest('[data-seed]'); if (!b) return;
     const v = V[b.dataset.seed];
@@ -1804,8 +1833,8 @@
     },
     adm(arg) { adminDo(arg); },
     calYear(d) { const now = seasonInfo().year; calYear = Math.max(1, Math.min(now + 2, (calYear ?? now) + (+d))); calSel = null; sfx.tap(); },
-    calDay(a) { calSel = +a === calSel ? null : +a; sfx.tap(); },
-    calStick(k) { if (!calSel) return; if (k === 'none') delete S.stickers[calSel]; else if (STICKERS[k]) S.stickers[calSel] = k; sfx.pop(); },
+    calDay(a) { calSel = +a === calSel ? null : +a; freshSticker = null; sfx.tap(); },
+    calStick(k) { if (!calSel) return; if (k === 'none') delete S.stickers[calSel]; else if (STICKERS[k]) { S.stickers[calSel] = k; freshSticker = calSel; } sfx.pop(); },
     sound() { S.sound = !S.sound; if (S.sound) sfx.tap(); },
     setSound(v) { S.sound = v === 'on'; if (S.sound) sfx.tap(); },
     setWind(v) { S.fx.wind = v === 'on'; sfx.tap(); },
@@ -3090,14 +3119,14 @@
     heart: ['heart', c => svgI('<path d="M12 20s-7-4.5-8.5-9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 4c-1.5 4.5-8.5 9-8.5 9z" fill="#ef8fa8"/>', c)],
     flower: ['flower', c => svgI('<circle cx="12" cy="7" r="3.3" fill="#c9a8dc"/><circle cx="17" cy="11" r="3.3" fill="#c9a8dc"/><circle cx="15" cy="16.5" r="3.3" fill="#c9a8dc"/><circle cx="9" cy="16.5" r="3.3" fill="#c9a8dc"/><circle cx="7" cy="11" r="3.3" fill="#c9a8dc"/><circle cx="12" cy="12" r="2.6" fill="#f2cf6b"/>', c)]
   };
-  let calYear = null, calSel = null;
+  let calYear = null, calSel = null, freshSticker = null;
   const dayOf = abs => { const s2 = seasonInfo(abs); return `${s2.season} ${s2.day}, Year ${s2.year}`; };
   const calendarHTML = () => {
     const now = seasonInfo(), y = calYear ?? now.year;
     const rows = SEASONS.map((name, si) => {
       const days = Array.from({ length: SEASON_LEN }, (_, d) => {
         const abs = (y - 1) * SEASON_LEN * 4 + si * SEASON_LEN + d + 1, st = S.stickers[abs];
-        const cls = ['cday', abs === S.day ? 'today' : abs < S.day ? 'past' : '', abs === calSel ? 'sel' : ''].join(' ');
+        const cls = ['cday', abs === S.day ? 'today' : abs < S.day ? 'past' : '', abs === calSel ? 'sel' : '', abs === freshSticker ? 'fresh' : ''].join(' ');
         return `<button class="${cls}" data-act="calDay" data-arg="${abs}" aria-label="${dayOf(abs)}${st ? ', ' + STICKERS[st][0] + ' sticker' : ''}"><span class="dn">${d + 1}</span>${st ? STICKERS[st][1]('i') : ''}</button>`;
       }).join('');
       return `<div class="calseason s-${name}"><div class="calname">${name}</div><div class="caldays">${days}</div></div>`;
@@ -3588,7 +3617,25 @@
     if (t && x != null) { tipEl.hidden = false; tipEl.textContent = describe(t); tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px'; }
     else tipEl.hidden = true;
   }
+  // squash-and-stretch on whatever you tap, and a ripple ring on the ground
+  const boinging = new Set();
+  function boing(obj, amt = .07) {
+    if (!obj || boinging.has(obj) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    boinging.add(obj); const b = obj.scale.clone();
+    tween(.5, k => { const w = Math.sin(k * Math.PI * 3) * (1 - k) * amt; obj.scale.set(b.x * (1 + w * .6), b.y * (1 - w), b.z * (1 + w * .6)); },
+      () => { obj.scale.copy(b); boinging.delete(obj); });
+  }
+  const rippleGeo = new THREE.RingGeometry(.16, .21, 28);
+  function tapRipple(x, y, t) {
+    ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
+    const h = t && t.kind === 'plot' ? .27 : .02, pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -h), at = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(pl, at)) return;
+    const r = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: '#fffaf0', transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }));
+    r.rotation.x = -Math.PI / 2; r.position.set(at.x, h + .01, at.z); r.renderOrder = 6; scene.add(r);
+    tween(.5, k => { r.scale.setScalar(1 + k * 2.4); r.material.opacity = .85 * (1 - k); }, () => scene.remove(r));
+  }
   function activate(t) {
+    if (t) boing({ plot: t.kind === 'plot' && plotViews[t.i].g, market: stall, barn, terrarium: terra, orders: board, compost: compostBin, well: wellG, clean: cleanKit }[t.kind], t.kind === 'plot' ? .09 : .045);
     if (!t) return;
     if (t.kind === 'plot') onPlot(t.i);
     else if (t.kind === 'market') { sfx.tap(); openPanel(marketHTML); }
@@ -3676,6 +3723,7 @@
         // double-tap on open ground zooms in on that spot, or back out if already close
         const now = performance.now(), dbl = now - lastTap.t < 330 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 32;
         lastTap = { t: dbl ? 0 : now, x: e.clientX, y: e.clientY };
+        tapRipple(e.clientX, e.clientY, t);
         if (dbl && !t) tapZoom(e.clientX, e.clientY); else activate(t);
       }
     }
