@@ -2841,9 +2841,7 @@
   }
   function showBuildings(pop) {
     greenhouse.visible = cleanKit.visible = !!S.buildings.greenhouse; compostBin.visible = !!S.buildings.compost;
-    ghSite.visible = !S.buildings.greenhouse;                            // the building site gives way to the greenhouse
-    const si = clickables.indexOf(ghSite);
-    if (ghSite.visible && si < 0) clickables.push(ghSite); else if (!ghSite.visible && si >= 0) clickables.splice(si, 1);
+    ghSite.visible = !S.buildings.greenhouse;                            // the grove gives way to the greenhouse
     if (S.buildings.greenhouse && !clickables.includes(cleanKit)) clickables.push(cleanKit);
     updateGhLook();
     S.plots.forEach((p, i) => {
@@ -2926,124 +2924,35 @@
     }
   })();
   greenhouse.position.copy(GH); scene.add(greenhouse);
-  // before it's built, the greenhouse spot is a cosy building site already under way
+  // before it's built, the greenhouse spot is a little grove: a few island trees and grass tufts
   const ghSite = new THREE.Group();
-  (function buildSite() {
-    const W = 4.8, D = 4.8, HW = W / 2, HD = D / 2, H = 1.75;
-    const stone = mat('#b5afa3'), wood = mat('#a07a52'), woodDk = mat('#7a5a3e'), white = mat('#eef0ea'), steel = mat('#8d949b');
-    const add = (m) => { ghSite.add(m); return m; };
-    const bx = (w, h, d, m, x, y, z) => add(mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z));
-    const span = (a, b, r, m) => { const d = new THREE.Vector3().subVectors(b, a), c = mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m);
-      c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return add(c); };
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    // foundation on levelled earth, with a little gravel
-    for (const [w, d, x, z] of [[W, .16, 0, -HD], [W, .16, 0, HD], [.16, D, -HW, 0], [.16, D, HW, 0]]) bx(w, .12, d, stone, x, .06, z);
-    bx(W - .2, .02, D - .2, mat('#9a7a58'), 0, .01, 0);
-    for (let k = 0; k < 40; k++) add(mesh(new THREE.DodecahedronGeometry(.03 + hash(k + 640) * .03, 0), mat(k % 2 ? '#c9c1b2' : '#a8a095'), (hash(k + 641) - .5) * 4.2, .03, (hash(k + 642) - .5) * 4.2)).castShadow = false;
-    // half-built white frame: corner posts, the back wall rail, back gable and a ridge beam reaching halfway
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bx(.09, H, .09, white, x * HW, H / 2 + .12, z * HD);
-    bx(.06, H, .06, white, 0, H / 2 + .12, -HD);
-    bx(W, .08, .08, white, 0, H + .12, -HD);
-    span(V(-HW, H + .12, -HD), V(0, H + 1.15, -HD), .045, white); span(V(HW, H + .12, -HD), V(0, H + 1.15, -HD), .045, white);
-    bx(.08, .08, HD, white, 0, H + 1.15, -HD / 2);
-    bx(.06, .06, D, white, -HW, H + .12, 0);                                             // one side rail done
-    // ladder leaning on the back-left post
-    const lad = new THREE.Group(); lad.position.set(-HW + .45, 0, -HD + .35); lad.rotation.set(-.28, .6, 0); add(lad);
-    for (const sx of [-1, 1]) lad.add(box(.05, 1.9, .05, '#b08a5e', sx * .18, .95, 0));
-    for (let k = 0; k < 6; k++) lad.add(box(.36, .04, .04, '#8a6a48', 0, .2 + k * .3, 0));
-    // bunting: little flags along the front and side strings
-    const flagCols = ['#f4b6c8', '#f2cf6b', '#8fd1c8', '#c9a8dc', '#f28b5a'].map(c => mat(c, { side: THREE.DoubleSide }));
-    const stakes = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => V(x * (HW + .25), .62, z * (HD + .25)));
-    stakes.forEach(p => add(mesh(new THREE.CylinderGeometry(.025, .02, .66, 5), wood, p.x, .33, p.z)));
-    [[1, 2], [2, 3], [3, 0]].forEach(([a, b], s) => {
-      const A = stakes[a], B = stakes[b], n = 9;
-      span(A, B, .006, mat('#e8dcc0'));
-      for (let k = 1; k < n; k++) {
-        const t = k / n, p = A.clone().lerp(B, t); p.y -= Math.sin(t * Math.PI) * .12;
-        const f = mesh(new THREE.CircleGeometry(.09, 3), flagCols[(k + s) % 5], p.x, p.y - .07, p.z);
-        f.rotation.set(0, -Math.atan2(B.z - A.z, B.x - A.x), Math.PI / 2); f.castShadow = false; add(f);
-      }
+  (function buildGrove() {
+    const spots = [[-1.5, -1.3, 1], [1.4, -1.6, .85], [-.2, .3, 1.1], [1.6, 1.3, .9], [-1.7, 1.5, .8]];
+    spots.forEach(([x, z, s], j) => {
+      const k = 200 + j, t = new THREE.Group();
+      t.add(mesh(new THREE.CylinderGeometry(.14, .2, 1.1, 6), mat('#7a5a3e'), 0, .55, 0));
+      const lm = seeThrough(new THREE.MeshStandardMaterial({ color: '#6f9e58', roughness: .92, flatShading: true }));   // recoloured each season
+      t.add(mesh(new THREE.IcosahedronGeometry(.95, 0), lm, 0, 1.65, 0));
+      t.add(mesh(new THREE.IcosahedronGeometry(.65, 0), lm, .1, 2.35, .05));
+      const snow = new THREE.Group(); snow.visible = false; t.add(snow);
+      for (const [r, y, dx] of [[.8, 2.05, 0], [.5, 2.72, .1]]) { const c = mesh(new THREE.SphereGeometry(r, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.6), mat('#f4f8fa'), dx, y, .05); c.scale.y = .55; snow.add(c); }
+      const bloom = new THREE.Group(); bloom.visible = false; t.add(bloom);
+      for (let b = 0; b < 9; b++) { const a2 = b * 2.4, y2 = 1.5 + (b % 3) * .35; bloom.add(mesh(new THREE.SphereGeometry(.09, 5, 4), mat('#f7c6d6'), Math.cos(a2) * .82, y2, Math.sin(a2) * .82)); }
+      t.userData = { lm, snow, bloom, k };
+      t.position.set(x, 0, z); t.scale.setScalar(s); t.rotation.y = hash(k) * 6;
+      ghSite.add(t); trees.push(t);
     });
-    // timber pile under a draped canvas tarp
-    for (let k = 0; k < 6; k++) { const pl = bx(1.5, .06, .2, k % 2 ? wood : woodDk, -1.2 + (hash(k + 610) - .5) * .1, .05 + k * .065, -1.25 + (k % 3) * .22); pl.rotation.y = (hash(k + 611) - .5) * .12; }
-    const tarpGeo = new THREE.PlaneGeometry(1.1, .95, 10, 10), tp = tarpGeo.attributes.position;
-    for (let k = 0; k < tp.count; k++) { const u = tp.getX(k) / .55, v = tp.getY(k) / .475; tp.setZ(k, .5 * (1 - Math.max(Math.abs(u), Math.abs(v)) ** 2.5) + Math.sin(u * 5) * .02); }
-    tarpGeo.computeVertexNormals();
-    const tarp = add(mesh(tarpGeo, mat('#6f9fc0', { side: THREE.DoubleSide }), -1.45, .02, -1.05)); tarp.rotation.x = -Math.PI / 2; tarp.material.flatShading = false;
-    // sawhorses with a plank, a saw and the greenhouse blueprint
-    for (const sz of [-.45, .45]) {
-      const sh = new THREE.Group(); sh.position.set(.8, 0, .7 + sz); add(sh);
-      sh.add(box(.9, .06, .08, '#a07a52', 0, .55, 0));
-      for (const [lx, lz] of [[-.35, -.12], [-.35, .12], [.35, -.12], [.35, .12]]) { const leg = box(.05, .6, .05, '#8a6a48', lx, .27, lz); leg.rotation.x = lz > 0 ? -.2 : .2; sh.add(leg); }
+    for (let k = 0; k < 30; k++) {                                  // grass tufts: three leaning cones, like the rest of the island
+      const x = (hash(k + 700) - .5) * 4.4, z = (hash(k + 701) - .5) * 4.4, tuft = new THREE.Group();
+      tuft.position.set(x, 0, z); tuft.rotation.y = hash(k + 702) * 6; tuft.scale.setScalar(.8 + hash(k + 703) * .6);
+      [[0, 0, .24, 0, .06], [.07, .04, .19, 2.1, .045], [-.06, .05, .17, 4.2, .045]].forEach(([cx, cz, h, rot, r]) => {
+        const c = mesh(new THREE.ConeGeometry(r, h, 4), mat(k % 3 ? '#6fa04e' : '#7fb05a'), cx, h / 2, cz);
+        c.rotation.set(Math.cos(rot) * .22, rot, Math.sin(rot) * .22); tuft.add(c);
+      });
+      ghSite.add(tuft);
     }
-    bx(1.2, .05, .95, wood, .8, .6, .7);
-    const saw = new THREE.Group(); saw.position.set(1.15, .64, .45); saw.rotation.y = .5; add(saw);
-    saw.add(box(.45, .01, .12, '#c9cfd4', 0, 0, 0)); saw.add(box(.12, .04, .1, '#c0392b', -.26, .01, 0));
-    const bp = document.createElement('canvas'); bp.width = 256; bp.height = 180; const b = bp.getContext('2d');
-    b.fillStyle = '#3f6fa8'; b.fillRect(0, 0, 256, 180); b.strokeStyle = 'rgba(255,255,255,.85)'; b.lineWidth = 3;
-    b.strokeRect(40, 70, 176, 90); b.beginPath(); b.moveTo(40, 70); b.lineTo(128, 22); b.lineTo(216, 70); b.stroke();
-    b.lineWidth = 1.5; for (let x = 62; x < 216; x += 22) { b.beginPath(); b.moveTo(x, 70); b.lineTo(x, 160); b.stroke(); }
-    b.strokeRect(114, 110, 28, 50); b.font = '600 16px Fredoka, sans-serif'; b.fillStyle = '#fff'; b.fillText('GREENHOUSE  4.8 x 4.8', 42, 176);
-    const print = add(new THREE.Mesh(new THREE.PlaneGeometry(.62, .44), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bp) })));
-    print.rotation.set(-Math.PI / 2, 0, -.15); print.position.set(.62, .633, .85);
-    const roll = add(mesh(new THREE.CylinderGeometry(.035, .035, .5, 10), mat('#5a86bf'), .55, .66, .38)); roll.rotation.z = Math.PI / 2;
-    // seedling trays waiting to move in, and a stack of terracotta pots
-    for (let t = 0; t < 2; t++) {
-      const tr = new THREE.Group(); tr.position.set(-1.35 + t * .1, .02 + t * .12, 1.05 - t * .05); tr.rotation.y = t * .15; add(tr);
-      tr.add(box(.6, .08, .4, '#4a4f55', 0, .04, 0));
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-        tr.add(box(.12, .02, .1, '#5e4030', -.21 + i * .14, .085, -.12 + j * .12));
-        if (hash(t * 12 + i * 3 + j + 660) < .85) {
-          for (const s of [-1, 1]) { const lf = mesh(new THREE.SphereGeometry(.025, 6, 4), mat('#7cc05a'), -.21 + i * .14 + s * .02, .13, -.12 + j * .12); lf.scale.set(1, .5, 1.6); lf.rotation.y = s; tr.add(lf); }
-          tr.add(mesh(new THREE.CylinderGeometry(.004, .004, .05, 3), mat('#6a9f48'), -.21 + i * .14, .105, -.12 + j * .12));
-        }
-      }
-    }
-    for (let k = 0; k < 4; k++) add(mesh(new THREE.CylinderGeometry(.14, .1, .16, 12, 1, true), mat('#c9744c', { side: THREE.DoubleSide }), -1.9, .08 + k * .07, 1.75)).rotation.z = k * .05;
-    add(mesh(new THREE.CylinderGeometry(.12, .09, .14, 12), mat('#c9744c'), -1.6, .07, 1.95));
-    // paint cans and a brush
-    [['#eef0ea', 1.8, .1], ['#6fae55', 2.0, -.15]].forEach(([c, x, z]) => {
-      add(mesh(new THREE.CylinderGeometry(.1, .1, .18, 12), steel, x, .09, z));
-      add(mesh(new THREE.CylinderGeometry(.095, .095, .02, 12), mat(c), x, .19, z));
-      add(mesh(new THREE.TorusGeometry(.08, .006, 4, 12, Math.PI), steel, x, .2, z)).rotation.y = Math.PI / 2;
-    });
-    const brush = add(mesh(new THREE.BoxGeometry(.2, .025, .05), mat('#b08a5e'), 1.82, .215, .12)); brush.rotation.y = .6;
-    add(mesh(new THREE.BoxGeometry(.06, .03, .06), mat('#eef0ea'), 1.73, .215, .06));
-    // bags of potting soil
-    for (let k = 0; k < 3; k++) {
-      const bag = add(mesh(new THREE.SphereGeometry(.2, 10, 8), mat('#b89a6a'), -.25 + k * .38, .12, -1.85 + (k % 2) * .08)); bag.scale.set(1.3, .55, .9); bag.rotation.y = k * .4;
-      bag.add(mesh(new THREE.BoxGeometry(.18, .1, .02), mat('#6fae55'), 0, .02, .19));
-    }
-    // crate with glass panes leaning on it
-    const crate = new THREE.Group(); crate.position.set(1.4, 0, -1.2); add(crate);
-    crate.add(box(.55, .45, .55, '#b08a5e', 0, .225, 0)); for (const y of [.12, .33]) crate.add(box(.58, .05, .58, '#7a5a3e', 0, y, 0));
-    const glass = new THREE.MeshStandardMaterial({ color: '#dff3ee', transparent: true, opacity: .45, roughness: .05, metalness: .3, side: THREE.DoubleSide });
-    for (let k = 0; k < 3; k++) { const g = new THREE.Mesh(new THREE.BoxGeometry(.7, .9, .02), glass); g.position.set(1.4 - .42 - k * .05, .45, -1.2 + (k - 1) * .15); g.rotation.set(0, Math.PI / 2, -.28); add(g); }
-    // wheelbarrow full of soil
-    const wb = new THREE.Group(); wb.position.set(1.7, 0, 1.75); wb.rotation.y = -2.3; add(wb);
-    wb.add(mesh(new THREE.CylinderGeometry(.34, .24, .22, 4, 1, true), mat('#6f9fc0', { side: THREE.DoubleSide }), 0, .36, 0)).rotation.y = Math.PI / 4;
-    const dirt = mesh(new THREE.SphereGeometry(.26, 10, 6), mat('#6b4a35'), 0, .4, 0); dirt.scale.set(1, .35, 1); wb.add(dirt);
-    const wheel = mesh(new THREE.TorusGeometry(.12, .035, 6, 12), mat('#3d302a'), 0, .13, .42); wheel.rotation.y = Math.PI / 2; wb.add(wheel);
-    for (const sx of [-1, 1]) { const hd = mesh(new THREE.CylinderGeometry(.02, .02, .7, 5), woodDk, sx * .16, .32, -.35); hd.rotation.x = 1.25; wb.add(hd); }
-    const shovel = new THREE.Group(); shovel.position.set(1.95, 0, 1.3); shovel.rotation.set(.3, .4, .2); add(shovel);
-    shovel.add(box(.03, .9, .03, '#a07a52', 0, .5, 0)); shovel.add(box(.16, .2, .02, '#8d949b', 0, .05, 0));
-    // a few weeds still waiting
-    for (let k = 0; k < 6; k++) { const h = .16 + hash(k + 620) * .16, wd = add(mesh(new THREE.ConeGeometry(.045, h, 4), mat(k % 2 ? '#6c9a52' : '#7fae5e'), (hash(k + 621) - .5) * 4, h / 2, (hash(k + 622) - .5) * 4)); wd.rotation.z = (hash(k + 623) - .5) * .5; }
-    // hand-painted sign with a little greenhouse drawing
-    add(mesh(new THREE.CylinderGeometry(.04, .045, 1.15, 6), woodDk, 0, .57, HD + .5));
-    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 150; const c = cv.getContext('2d');
-    c.fillStyle = '#e9d6b0'; c.fillRect(0, 0, 320, 150); c.strokeStyle = '#7a5a3e'; c.lineWidth = 8; c.strokeRect(4, 4, 312, 142);
-    c.strokeStyle = '#5a86bf'; c.lineWidth = 4; c.strokeRect(24, 62, 70, 56); c.beginPath(); c.moveTo(24, 62); c.lineTo(59, 30); c.lineTo(94, 62); c.stroke();
-    c.beginPath(); c.moveTo(59, 62); c.lineTo(59, 118); c.moveTo(24, 90); c.lineTo(94, 90); c.stroke();
-    c.fillStyle = '#6fae55'; c.beginPath(); c.arc(42, 108, 7, 0, 7); c.arc(76, 108, 7, 0, 7); c.fill();
-    c.fillStyle = '#5a3f2c'; c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.font = '700 34px Fredoka, sans-serif'; c.fillText('Greenhouse', 110, 56);
-    c.font = '500 22px Fredoka, sans-serif'; c.fillText('coming soon!', 112, 92); c.fillStyle = '#8a5fa0'; c.fillText('Level 5', 112, 122);
-    const board = add(new THREE.Mesh(new THREE.PlaneGeometry(.95, .45), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide })));
-    board.position.set(0, 1.08, HD + .53); board.rotation.z = .03;
-    bx(1.01, .5, .04, woodDk, 0, 1.08, HD + .5).rotation.z = .03;
   })();
-  ghSite.position.copy(GH); ghSite.userData.kind = 'ghsite'; scene.add(ghSite);
+  ghSite.position.copy(GH); scene.add(ghSite);
   const ghWord = () => S.ghDirt >= 5 ? 'Grimy' : S.ghDirt >= 4 ? 'Dusty' : 'Clean';
   function updateGhLook() {
     const t = Math.max(0, Math.min(1, (S.ghDirt - 2) / 4)), m = greenhouse.userData.mats;
@@ -3606,7 +3515,6 @@
     if (t.kind === 'terrarium') return 'Terrarium: your critter collection';
     if (t.kind === 'well') return `Well \u00b7 press and hold to refill the can (${S.water}/${WATER_MAX})`;
     if (t.kind === 'orders') return `Order board \u00b7 ${S.orders.length} request${S.orders.length === 1 ? '' : 's'}`;
-    if (t.kind === 'ghsite') return S.level >= 5 ? 'Greenhouse site \u00b7 build it at the barn (80 coins)' : 'Greenhouse site \u00b7 unlocks at level 5';
     if (t.kind === 'clean') return `Cleaning tools \u00b7 the greenhouse is ${ghWord().toLowerCase()}`;
     if (t.kind === 'compost') return `Compost bin \u00b7 ${S.compost} compost, ${S.scraps} scraps`;
     const p = S.plots[t.i];
@@ -3632,7 +3540,6 @@
     else if (t.kind === 'well') toast(`Press and hold the well to refill your watering can (${S.water}/${WATER_MAX}).`);
     else if (t.kind === 'compost') { sfx.tap(); openPanel(compostHTML); }
     else if (t.kind === 'clean') cleanGreenhouse();
-    else if (t.kind === 'ghsite') { sfx.tap(); openPanel(barnHTML); if (S.level < 5) toast(`The greenhouse unlocks at level 5 (you're level ${S.level}).`); }
   }
 
   // Mouse: left-drag moves around, right-drag (or Shift+drag) turns, wheel zooms.
