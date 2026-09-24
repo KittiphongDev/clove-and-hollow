@@ -772,10 +772,72 @@
   // ----- field -----
   const FIELD = new THREE.Vector3(-2.4, 0, .9);
   const GH = new THREE.Vector3(-2.4, 0, -8.4);             // greenhouse, behind the field
-  const SOIL_DRY = '#94694a', SOIL_WET = '#5c3f2d', OVERGROWN = '#86ad66';
+  const SOIL_DRY = '#94694a', SOIL_WET = '#5c3f2d', OVERGROWN = '#6e8a4a';   // mossy, unworked earth
   const clickables = [];
   const plotViews = [];
   const OFFS = [[-.38, -.38], [.38, -.38], [-.38, .38], [.38, .38]];
+  // ----- overgrown beds: thorny brambles with berries, a mossy boulder, a fallen branch and tangled roots -----
+  const brambleLeafMat = seeThrough(new THREE.MeshStandardMaterial({ color: '#4f7f3a', roughness: .9, flatShading: true }));
+  const caneMat = mat('#6b5140'), thornMat = mat('#c9b58a'), woodMat = mat('#7a5a3e'), rootMat = mat('#5e4633');
+  const berryMats = [mat('#3b1f3a'), mat('#5a2346'), mat('#8a2c44')];
+  const bramBerries = [], bramRocks = [];
+  const leafClumpGeo = new THREE.IcosahedronGeometry(.055, 0), thornGeo = new THREE.ConeGeometry(.009, .035, 3), berryGeo = new THREE.SphereGeometry(.024, 6, 5);
+  const capGeo = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI * .34);
+  const V3b = (x, y, z) => new THREE.Vector3(x, y, z);
+  function buildBrambles(deco, i) {
+    const R = n => hash(i * 31 + n * 7.3);
+    const G = .22;                                                    // top of the soil
+    // mossy boulder in one corner
+    const slots = [[-.42, -.4], [.42, -.38], [-.38, .42], [.4, .4]], rs = Math.floor(R(1) * 4), [bx, bz] = slots[rs];
+    const br = .2 + R(2) * .09, rock = mesh(new THREE.DodecahedronGeometry(br, 1), mat('#9a958c'), bx, G + br * .5, bz);
+    rock.scale.set(1.2, .78, 1); rock.rotation.y = R(3) * 6; deco.add(rock);
+    const moss = mesh(capGeo, mat('#557f40'), 0, br * .12, 0); moss.scale.set(br * 1.02, br * .6, br * 1.02); rock.add(moss);
+    const snow = mesh(capGeo, mat('#f4f8fa'), 0, br * .22, 0); snow.scale.setScalar(br * 1.05); snow.visible = false; rock.add(snow);
+    bramRocks.push({ moss, snow });
+    // bramble clumps: arching thorny canes, leaves along them, berries near the tips
+    const clumps = slots.filter((_, k) => k !== rs).slice(0, 2 + Math.floor(R(4) * 2));
+    clumps.forEach(([cx, cz], c) => {
+      const cl = new THREE.Group(); cl.position.set(cx * .85, G, cz * .85); cl.rotation.y = R(10 + c) * 6; deco.add(cl);
+      cl.add(mesh(new THREE.IcosahedronGeometry(.15, 0), brambleLeafMat, 0, .06, 0)).scale.set(1, .55, 1);
+      const canes = 5 + Math.floor(R(20 + c) * 3);
+      for (let k = 0; k < canes; k++) {
+        const a = k / canes * Math.PI * 2 + R(30 + c * 9 + k), h = .3 + R(40 + k + c) * .22, reach = .28 + R(50 + k) * .14;
+        const dx = Math.cos(a), dz = Math.sin(a);
+        const curve = new THREE.QuadraticBezierCurve3(V3b(0, 0, 0), V3b(dx * .12, h * 1.5, dz * .12), V3b(dx * reach, .03, dz * reach));
+        cl.add(mesh(new THREE.TubeGeometry(curve, 10, .012, 4), caneMat));
+        [.3, .52, .74].forEach((t, j) => {                             // thorns
+          const pt = curve.getPoint(t), th = mesh(thornGeo, thornMat, pt.x, pt.y, pt.z);
+          th.rotation.set(j % 2 ? .9 : -.9, a, 0); th.castShadow = false; cl.add(th);
+        });
+        [.42, .66].forEach(t => {                                       // leaf clusters
+          const pt = curve.getPoint(t), lf = mesh(leafClumpGeo, brambleLeafMat, pt.x + dz * .03, pt.y + .02, pt.z - dx * .03);
+          lf.scale.set(1, .55, 1.2); lf.rotation.y = a; cl.add(lf);
+        });
+        if (R(60 + k + c * 5) < .7) {                                   // a couple of berries near the tip
+          const pt = curve.getPoint(.82);
+          for (let b = 0; b < 2; b++) {
+            const be = mesh(berryGeo, berryMats[(k + b) % 3], pt.x + (b - .5) * .04, pt.y + .02 + b * .02, pt.z + (b - .5) * .03);
+            be.castShadow = false; cl.add(be); bramBerries.push(be);
+          }
+        }
+      }
+    });
+    // a fallen branch lying across the bed
+    const ba = R(70) * Math.PI, branch = mesh(new THREE.CylinderGeometry(.035, .05, 1.05, 7), woodMat, (R(71) - .5) * .2, G + .04, (R(72) - .5) * .2);
+    branch.rotation.set(0, ba, Math.PI / 2); branch.rotation.order = 'YZX'; deco.add(branch);
+    const twig = mesh(new THREE.CylinderGeometry(.012, .02, .3, 5), woodMat, 0, .18, .05); twig.rotation.x = .9; branch.add(twig);
+    // tangled roots creeping from the boulder
+    for (let k = 0; k < 3; k++) {
+      const a = R(80 + k) * Math.PI * 2, ex = bx + Math.cos(a) * .45, ez = bz + Math.sin(a) * .45;
+      const curve = new THREE.QuadraticBezierCurve3(V3b(bx, G + .02, bz), V3b((bx + ex) / 2 + .1, G + .06, (bz + ez) / 2), V3b(Math.max(-.75, Math.min(.75, ex)), G + .005, Math.max(-.75, Math.min(.75, ez))));
+      deco.add(mesh(new THREE.TubeGeometry(curve, 8, .014, 4), rootMat));
+    }
+    // a few tough weeds
+    for (let k = 0; k < 4; k++) {
+      const h = .18 + R(90 + k) * .16, wd = mesh(new THREE.ConeGeometry(.05, h, 4), mat(k % 2 ? '#6c9a52' : '#7fae5e'), (R(95 + k) - .5) * 1.3, G + h / 2, (R(99 + k) - .5) * 1.3);
+      wd.rotation.z = (R(103 + k) - .5) * .5; deco.add(wd);
+    }
+  }
 
   for (let i = 0; i < PLOTS; i++) {
     const r = Math.floor(i / GRID), c = i % GRID, j = i - 16;
@@ -794,14 +856,7 @@
     g.add(ridges);
     const holder = new THREE.Group(); holder.position.y = .27; g.add(holder);
     const deco = new THREE.Group(); g.add(deco);
-    for (let k = 0; k < 7; k++) {
-      const h = .25 + hash(i * 9 + k) * .3;
-      const tuft = mesh(new THREE.ConeGeometry(.09, h, 4), mat(k % 2 ? '#6c9a52' : '#7fae5e'),
-        (hash(i * 3 + k) - .5) * 1.3, .22 + h / 2, (hash(i * 7 + k) - .5) * 1.3);
-      tuft.rotation.z = (hash(k + i) - .5) * .5; deco.add(tuft);
-    }
-    const rock = mesh(new THREE.DodecahedronGeometry(.2 + hash(i) * .12, 0), mat('#a39f96'), (hash(i + 5) - .5) * .8, .3, (hash(i + 9) - .5) * .8);
-    deco.add(rock);
+    buildBrambles(deco, i);
     scene.add(g); if (i < 16) clickables.push(g);        // greenhouse beds become clickable once it's built
     plotViews.push({ g, soil, soilMat, ridges, holder, deco });
   }
@@ -1331,6 +1386,9 @@
       u.snow.visible = winter; u.bloom.visible = hash(j + 33) < L.bloom;
     });
     flowers.forEach(f => { f.visible = hash(f.userData.k + 811) < L.flowers; });
+    brambleLeafMat.color.set({ Spring: '#6aa24c', Summer: '#4f7f3a', Autumn: '#94562e', Winter: '#6b7a66' }[season]);
+    bramBerries.forEach(b => { b.visible = season === 'Summer' || season === 'Autumn'; });
+    bramRocks.forEach(r => { r.snow.visible = winter; r.moss.visible = !winter; });
     tintGrass(season);
     if (upModels.hedge && upModels.hedge.userData.snow) upModels.hedge.userData.snow.visible = winter;
     rocks.forEach(r => { r.userData.snowCap.visible = winter; r.userData.moss.visible = !winter && r.userData.mossy && season !== 'Autumn'; });
