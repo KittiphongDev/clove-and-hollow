@@ -2619,7 +2619,7 @@
   terra.position.set(3.0, 0, -6.1); terra.rotation.y = -.5;
   terra.userData.kind = 'terrarium'; scene.add(terra); clickables.push(terra);
   // the terrarium itself must never dissolve in its own close-up: give its parts solid (non-see-through) copies
-  // of their materials. The butterfly house walls keep the effect, so you can look in through them.
+  // of their materials.
   const solidCache = new Map();
   function solid(obj) {
     obj.traverse(o => {
@@ -2628,7 +2628,7 @@
       o.material = solidCache.get(o.material);
     });
   }
-  solid(terra.userData.tableG); solid(terra.userData.caseG); solid(terraInside);
+  solid(terra.userData.tableG); solid(terra.userData.caseG); solid(terra.userData.domeG); solid(terraInside);   // the butterfly house too: its glass already lets you see in
   const jarGlass = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .22, roughness: .05, metalness: .2, depthWrite: false });
   const JAR_BOX = { x: .012, z: .012, y: .09, h: .015, floor: .035 };
   function buildTerrarium() {
