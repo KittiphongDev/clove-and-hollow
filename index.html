@@ -38,7 +38,28 @@
     background: var(--paper); border: 2px solid var(--edge); border-radius: 16px;
     box-shadow: 0 4px 0 rgba(61,48,42,.85);
   }
-  .farm-card { padding: 8px 14px 9px; display: grid; gap: 2px; }
+  .farm-card { padding: 8px 14px 9px; display: grid; gap: 2px; cursor: pointer; }
+  .farm-card:focus-visible { outline: 3px solid var(--garlic); outline-offset: 2px; }
+  #todayStk .i { width: 16px; height: 16px; vertical-align: -3px; margin-left: 4px; }
+  .calnav { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 8px; }
+  .calnav b { min-width: 70px; text-align: center; }
+  .calseason { border-radius: 14px; padding: 8px 10px 10px; margin-bottom: 8px; }
+  .calseason.s-Summer { background: #e8f3d6; } .calseason.s-Autumn { background: #f6e2c4; } .calseason.s-Winter { background: #e3eef3; } .calseason.s-Spring { background: #f7e3ea; }
+  .calname { font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 6px; }
+  .caldays { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+  .cday { aspect-ratio: 1; min-width: 0; border: 1.5px solid rgba(61,48,42,.25); border-radius: 9px; background: #fffdf7; padding: 2px; display: grid; place-items: center; position: relative; font-size: 12px; font-weight: 600; }
+  .cday .dn { position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--ink-soft); }
+  .cday .i { width: 60%; height: 60%; margin-top: 6px; }
+  .cday.past { opacity: .55; }
+  .cday.today { border: 2.5px solid var(--garlic); box-shadow: 0 0 0 2px #fff inset; }
+  .cday.today .dn { color: var(--garlic); font-weight: 700; }
+  .cday.sel { background: #f1e8d4; border-color: var(--edge); }
+  .calpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 2px; border-top: 1.5px dashed #d6c8ad; }
+  .calpick > span { width: 100%; font-weight: 600; }
+  .stk { width: 42px; height: 42px; border: 2px solid var(--edge); border-radius: 12px; background: var(--paper-2); display: grid; place-items: center; }
+  .stk .i { width: 26px; height: 26px; }
+  .stk[aria-pressed="true"] { background: var(--garlic); }
+  @media (max-width: 560px) { .caldays { grid-template-columns: repeat(6, 1fr); } }
   .wordmark { font-weight: 700; font-size: 19px; letter-spacing: .2px; line-height: 1.1; }
   .wordmark em { font-style: normal; color: var(--garlic); }
   .calendar { font-size: 13px; color: var(--ink-soft); display: flex; gap: 6px; align-items: center; }
@@ -326,10 +347,10 @@
 <div class="loading" id="loading">Tilling the soil…</div>
 
 <header class="hud-top">
-  <div class="card farm-card">
+  <div class="card farm-card" id="farmCard" role="button" tabindex="0" aria-label="Open the calendar" title="Calendar">
     <div class="wordmark">Clove <em>&amp;</em> Hollow</div>
     <div class="lvrow"><span class="lv" id="lv">Lv 1</span><span class="xpbar" aria-hidden="true"><i id="xpfill"></i></span><small id="xptxt">0/40 XP</small></div>
-    <div class="calendar"><b id="season">Autumn</b> · <span id="day">Day 1</span> · <span id="weather">Sunny</span></div>
+    <div class="calendar"><b id="season">Autumn</b> · <span id="day">Day 1</span> · <span id="weather">Sunny</span><span id="todayStk"></span></div>
   </div>
   <div class="res">
     <div class="card chip" title="Coins"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e8b84a" stroke="#3d302a" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#b5862a" stroke-width="1.6"/></svg><span id="coins">0</span><small>coins</small></div>
@@ -451,7 +472,7 @@
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
       day: 1, coins: 12, cloves, bulbs: Object.fromEntries(VARIETIES.map(v => [v.id, [0, 0, 0, 0]])), harvested: 0,
-      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, fx: { wind: true, weather: 'high' }, stormDay: 0, seasonOrder: 2, bugbook: {}, display: {}, lastStorm: 0,
+      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, fx: { wind: true, weather: 'high' }, stickers: {}, stormDay: 0, seasonOrder: 2, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: PLOTS }, (_, i) => ({ locked: i < 8 || i >= 16, gh: i >= 16, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null }))
     };
@@ -1605,6 +1626,7 @@
     $('#season').textContent = s.season;
     $('#day').textContent = `Day ${s.day}` + (s.year > 1 ? `, Year ${s.year}` : '');
     const f = S.forecast && EVENTS[S.forecast];
+    $('#todayStk').innerHTML = S.stickers[S.day] ? STICKERS[S.stickers[S.day]][1]('i') : '';
     $('#weather').innerHTML = f ? (S.upgrades[f.up] ? `${ICON[S.forecast]()} ${f.name} risk <span class="done">(safe)</span>` : `<span class="warn">${ICON[S.forecast]()} ${f.name} risk</span>`) : (S.rain ? 'Rainy' : 'Sunny');
     $('#coins').textContent = S.coins; $('#cloves').textContent = sum(S.cloves); $('#bulbs').textContent = bulbTotal();
     $('#lv').textContent = 'Lv ' + S.level; $('#xpfill').style.width = Math.min(100, S.xp / xpNeed(S.level) * 100) + '%';
@@ -1706,6 +1728,7 @@
     <li><b>Soil</b> tires with every harvest, and more if you grow the same garlic twice in a row. Rest beds or add compost from the compost bin.</li>
     <li>The <b>handbook</b> (book button) shows every garlic’s stages and the pests that attack it.</li>
     <li><b>Wild weather</b> is forecast a day ahead. Build protection at the barn.</li>
+    <li><b>Calendar:</b> tap the date card at the top to open it, and put stickers on days to plan ahead.</li>
     <li><b>Camera:</b> double-tap the ground to zoom in on that spot (again to zoom out), drag to move, right-drag (or Shift+drag) to turn, scroll to zoom. On touch: one finger moves, two fingers pinch and twist. Keys: WASD move, Q/E turn, Z/X zoom, F whole island, R reset, 1 to 5 pick a garlic.</li></ul>
     <div class="settings">
     <button class="btn" data-act="reset">${resetArmed ? 'Click again to erase this farm' : 'Start a new farm'}</button></div></div>`;
@@ -1780,6 +1803,9 @@
       toast(`${u.name} built! Your farm is safe from ${EVENTS[u.stops].name.toLowerCase()}s.`);
     },
     adm(arg) { adminDo(arg); },
+    calYear(d) { const now = seasonInfo().year; calYear = Math.max(1, Math.min(now + 2, (calYear ?? now) + (+d))); calSel = null; sfx.tap(); },
+    calDay(a) { calSel = +a === calSel ? null : +a; sfx.tap(); },
+    calStick(k) { if (!calSel) return; if (k === 'none') delete S.stickers[calSel]; else if (STICKERS[k]) S.stickers[calSel] = k; sfx.pop(); },
     sound() { S.sound = !S.sound; if (S.sound) sfx.tap(); },
     setSound(v) { S.sound = v === 'on'; if (S.sound) sfx.tap(); },
     setWind(v) { S.fx.wind = v === 'on'; sfx.tap(); },
@@ -3054,6 +3080,38 @@
   }
   function stopRefill() { if (!refill) return; refill = null; setBucket(0); save(); updateHUD(); }
 
+  // ================= CALENDAR =================
+  // The year as four season rows of twelve days. Tap a day to put one of your own stickers on it.
+  const STICKERS = {
+    garlic: ['garlic', c => ICON.bulb(V.purple, c)],
+    sprout: ['sprout', c => svgI('<path d="M12 21v-8" stroke-width="2.2"/><path d="M12 13c-5 0-7-3-7-7 4 0 7 2 7 7z" fill="#7cc05a"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6z" fill="#9ad86a"/>', c)],
+    drop: ['water drop', c => svgI('<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#5aa6c0"/><path d="M9 14a3 3 0 0 0 3 3" fill="none" stroke="#fff" stroke-width="1.6"/>', c)],
+    star: ['star', c => svgI('<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="#f2cf6b"/>', c)],
+    heart: ['heart', c => svgI('<path d="M12 20s-7-4.5-8.5-9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 4c-1.5 4.5-8.5 9-8.5 9z" fill="#ef8fa8"/>', c)],
+    flower: ['flower', c => svgI('<circle cx="12" cy="7" r="3.3" fill="#c9a8dc"/><circle cx="17" cy="11" r="3.3" fill="#c9a8dc"/><circle cx="15" cy="16.5" r="3.3" fill="#c9a8dc"/><circle cx="9" cy="16.5" r="3.3" fill="#c9a8dc"/><circle cx="7" cy="11" r="3.3" fill="#c9a8dc"/><circle cx="12" cy="12" r="2.6" fill="#f2cf6b"/>', c)]
+  };
+  let calYear = null, calSel = null;
+  const dayOf = abs => { const s2 = seasonInfo(abs); return `${s2.season} ${s2.day}, Year ${s2.year}`; };
+  const calendarHTML = () => {
+    const now = seasonInfo(), y = calYear ?? now.year;
+    const rows = SEASONS.map((name, si) => {
+      const days = Array.from({ length: SEASON_LEN }, (_, d) => {
+        const abs = (y - 1) * SEASON_LEN * 4 + si * SEASON_LEN + d + 1, st = S.stickers[abs];
+        const cls = ['cday', abs === S.day ? 'today' : abs < S.day ? 'past' : '', abs === calSel ? 'sel' : ''].join(' ');
+        return `<button class="${cls}" data-act="calDay" data-arg="${abs}" aria-label="${dayOf(abs)}${st ? ', ' + STICKERS[st][0] + ' sticker' : ''}"><span class="dn">${d + 1}</span>${st ? STICKERS[st][1]('i') : ''}</button>`;
+      }).join('');
+      return `<div class="calseason s-${name}"><div class="calname">${name}</div><div class="caldays">${days}</div></div>`;
+    }).join('');
+    const pick = calSel ? `<div class="calpick"><span>${dayOf(calSel)}${calSel === S.day ? ' (today)' : ''}</span>
+      ${Object.entries(STICKERS).map(([k, [n, ic]]) => `<button class="stk" data-act="calStick" data-arg="${k}" aria-pressed="${S.stickers[calSel] === k}" aria-label="${n} sticker" title="${n}">${ic('i')}</button>`).join('')}
+      ${S.stickers[calSel] ? '<button class="btn mini" data-act="calStick" data-arg="none">Remove</button>' : ''}</div>` : '';
+    return `<h2>Calendar</h2><div class="calnav"><button class="btn icon mini" data-act="calYear" data-arg="-1" aria-label="Previous year" ${y <= 1 ? 'disabled' : ''}>\u2039</button><b>Year ${y}</b><button class="btn icon mini" data-act="calYear" data-arg="1" aria-label="Next year" ${y >= now.year + 2 ? 'disabled' : ''}>\u203a</button></div>
+      <p class="how">Tap a day to add one of your own stickers, like a planting reminder.</p>${rows}${pick}`;
+  };
+  function openCalendar() { calYear = null; calSel = S.day; sfx.tap(); openPanel(calendarHTML, true); }
+  $('#farmCard').addEventListener('click', openCalendar);
+  $('#farmCard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCalendar(); } });
+
   // ================= ADMIN TOOLS =================
   // Testing shortcuts. Everything here saves like normal play.
   const admBtn = (arg, label, primary) => `<button class="btn mini${primary ? ' primary' : ''}" data-act="adm" data-arg="${arg}">${label}</button>`;
@@ -3358,6 +3416,7 @@
       save(); updateHUD();
       setTimeout(() => {
         $('#night').classList.remove('show'); sfx.morning(); sleeping = !!evt;
+        if (S.stickers[S.day]) setTimeout(() => toast(`Today is marked on your calendar with a ${STICKERS[S.stickers[S.day]][0]} sticker.`), 1200);
         const after = 700 + grown.length * 160 + 500;
         if (evt) setTimeout(() => runEvent(evt, () => { sleeping = false; announceForecast(); }), after);
         else setTimeout(announceForecast, after);
