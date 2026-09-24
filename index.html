@@ -109,6 +109,12 @@
   .act.harvest { background: #f6e3b0; }
   .act .ct { position: absolute; top: -8px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
     background: var(--ink); color: #fff; font-size: 12px; display: grid; place-items: center; }
+  .setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1.5px dashed #d6c8ad; flex-wrap: wrap; }
+  .setrow > span { font-weight: 600; display: grid; } .setrow small { font-weight: 400; color: var(--ink-soft); font-size: 12.5px; }
+  .segs { display: inline-flex; border: 2px solid var(--edge); border-radius: 12px; overflow: hidden; }
+  .seg { border: 0; background: var(--paper-2); padding: 5px 12px; font-weight: 600; font-size: 13.5px; }
+  .seg + .seg { border-left: 2px solid var(--edge); }
+  .seg.on { background: var(--garlic); color: #fff; }
   .panel h3.sub { margin: 14px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
   .float .i { width: 24px; height: 24px; vertical-align: -5px; }
   .camctl { position: fixed; right: 16px; top: 50%; transform: translateY(-50%); display: grid; gap: 2px; padding: 5px; z-index: 5; }
@@ -332,7 +338,7 @@
   </div>
   <div class="right">
     <button class="btn icon" id="bookBtn" aria-label="Farmer's handbook" title="Handbook"><svg viewBox="0 0 24 24" stroke="#3d302a" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1z" fill="#8a5fa0"/><path d="M20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z" fill="#a47bb8"/></svg></button>
-    <button class="btn icon" id="helpBtn" aria-label="How to play and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 3.8 2.9c-.7.3-1 .9-1 1.6v.5"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg></button>
+    <button class="btn icon" id="helpBtn" aria-label="Settings and help" title="Settings & help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 3.8 2.9c-.7.3-1 .9-1 1.6v.5"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg></button>
     <button class="btn sleep" id="sleepBtn"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#f6dc8a"/></svg><span class="lbl">Sleep</span></button>
   </div>
 </header>
@@ -437,6 +443,7 @@
   const bulbN = (id, min = 1) => S.bulbs[id].slice(min).reduce((a, b) => a + b, 0);
   function takeBulbs(id, n, min = 1) { for (let q = min; q <= 3 && n > 0; q++) { const k = Math.min(n, S.bulbs[id][q]); S.bulbs[id][q] -= k; n -= k; } }
   const bulbTotal = () => VARIETIES.reduce((a, v) => a + bulbN(v.id), 0);
+  const fxAmount = () => S.fx.weather === 'off' ? 0 : S.fx.weather === 'low' ? .35 : 1;   // weather particle density setting
   const soilWord = x => x >= 75 ? 'Rich' : x >= 50 ? 'Good' : x >= 25 ? 'Tired' : 'Poor';
   const perVar = n => Object.fromEntries(VARIETIES.map(v => [v.id, n]));
 
@@ -444,7 +451,7 @@
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
       day: 1, coins: 12, cloves, bulbs: Object.fromEntries(VARIETIES.map(v => [v.id, [0, 0, 0, 0]])), harvested: 0,
-      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, stormDay: 0, seasonOrder: 2, bugbook: {}, display: {}, lastStorm: 0,
+      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, fx: { wind: true, weather: 'high' }, stormDay: 0, seasonOrder: 2, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: PLOTS }, (_, i) => ({ locked: i < 8 || i >= 16, gh: i >= 16, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null }))
     };
@@ -458,6 +465,7 @@
       while (S.plots.length < PLOTS) S.plots.push(freshState().plots[S.plots.length]);
       if (saved.level == null) { S.xp = (saved.harvested || 0) * 3; S.level = 1; while (S.xp >= xpNeed(S.level)) { S.xp -= xpNeed(S.level); S.level++; } }
       S.upgrades = Object.assign({ tower: false, nets: false, hedge: false }, saved.upgrades);
+      S.fx = Object.assign({ wind: true, weather: 'high' }, saved.fx);
       if (!saved.display) {            // older saves showed one of each species: keep that, up to the terrarium's space
         S.display = {}; let n = 0;
         Object.keys(CRITTERS).forEach(id => { if (S.bugbook[id] && n < terraCap()) { S.display[id] = 1; n++; } });
@@ -1081,12 +1089,12 @@
     return .012;
   }
   function updateRainFX(dt) {
-    const raining = rainMix > .25 && lookSeason !== 'Winter';
+    const raining = rainMix > .25 && lookSeason !== 'Winter' && fxAmount() > 0;
     wetness += ((raining ? 1 : 0) - wetness) * Math.min(1, dt * (raining ? .12 : .05));   // puddles fill slowly and dry slower
     island.material[1].color.copy(grassBase).multiplyScalar(1 - wetness * .18);
     puddles.forEach(p => { p.visible = wetness > .02; p.material.opacity = wetness * .55; });
     if (raining) {
-      let n = Math.floor(dt * 70 * rainMix + Math.random());
+      let n = Math.floor(dt * 70 * rainMix * fxAmount() + Math.random());
       while (n-- > 0) {
         const x = view.target.x + (Math.random() - .5) * 18, z = view.target.z + (Math.random() - .5) * 18, y = landHeight(x, z);
         if (y === null) continue;
@@ -1328,7 +1336,7 @@
     rocks.forEach(r => { r.userData.snowCap.visible = winter; r.userData.moss.visible = !winter && r.userData.mossy && season !== 'Autumn'; });
     floaters.forEach(f => { f.visible = !winter; });
     barn.userData.snow.visible = winter; if (wellG.userData_snow) wellG.userData_snow.visible = winter;
-    snowfall.visible = winter; leafLitter.visible = season === 'Autumn';
+    leafLitter.visible = season === 'Autumn';
     SEA.shallow.set(L.shallow); SEA.deep.set(L.deep); waterMat.uniforms.shallow.value.copy(SEA.shallow);
   }
 
@@ -1620,7 +1628,13 @@
     <div class="row">${ICON.coin('i lg')}<div class="what"><b>Clear this bed</b><small>${S.coins < PRICE.clear ? `You need ${PRICE.clear - S.coins} more coins` : PRICE.clear + ' coins'}</small></div>
       <div class="acts"><button class="btn primary" data-act="clear" data-arg="${i}" ${S.coins < PRICE.clear ? 'disabled' : ''}>Clear bed</button></div></div>`;
   let resetArmed = false;
-  const helpHTML = () => `<div class="help"><h2>How to farm</h2><ul>
+  const seg = (act, cur, opts) => `<div class="segs" role="group">${opts.map(([v, l]) => `<button class="seg${cur === v ? ' on' : ''}" data-act="${act}" data-arg="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
+  const helpHTML = () => `<div class="help"><h2>Settings &amp; help</h2>
+    <h3 class="sub">Settings</h3>
+    <div class="setrow"><span>Sound</span>${seg('setSound', S.sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
+    <div class="setrow"><span>Wind trails &amp; drifting leaves</span>${seg('setWind', S.fx.wind ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
+    <div class="setrow"><span>Weather effects<small>rain, snow, splashes, hail</small></span>${seg('setWeather', S.fx.weather, [['high', 'Full'], ['low', 'Low'], ['off', 'Off']])}</div>
+    <h3 class="sub">How to farm</h3><ul>
     <li><b>Watering can:</b> each bed you water uses one splash (the blue bar on the Water button). Press and hold the well to refill it.</li>
     <li><b>Pick a tool</b> at the bottom, then <b>tap a bed</b>: a garlic card plants it, the can waters, the basket harvests, the magnifying glass inspects.</li>
     <li>There are no labels on the beds. <b>Read the plants:</b> dark soil is watered, bigger plants have grown, yellow drooping leaves with a bulb showing mean it’s ready.</li>
@@ -1635,7 +1649,7 @@
     <li>The <b>handbook</b> (book button) shows every garlic’s stages and the pests that attack it.</li>
     <li><b>Wild weather</b> is forecast a day ahead. Build protection at the barn.</li>
     <li><b>Camera:</b> drag to move, right-drag (or Shift+drag) to turn, scroll to zoom. On touch: one finger moves, two fingers pinch and twist. Keys: WASD move, Q/E turn, Z/X zoom, F whole island, R reset, 1 to 5 pick a garlic.</li></ul>
-    <div class="settings"><button class="btn" data-act="sound">Sound: ${S.sound ? 'on' : 'off'}</button>
+    <div class="settings">
     <button class="btn" data-act="reset">${resetArmed ? 'Click again to erase this farm' : 'Start a new farm'}</button></div></div>`;
 
   // ----- handbook -----
@@ -1709,6 +1723,9 @@
     },
     adm(arg) { adminDo(arg); },
     sound() { S.sound = !S.sound; if (S.sound) sfx.tap(); },
+    setSound(v) { S.sound = v === 'on'; if (S.sound) sfx.tap(); },
+    setWind(v) { S.fx.wind = v === 'on'; sfx.tap(); },
+    setWeather(v) { if (['high', 'low', 'off'].includes(v)) { S.fx.weather = v; sfx.tap(); } },
     reset() {
       if (!resetArmed) { resetArmed = true; setTimeout(() => { resetArmed = false; renderPanel(); }, 4000); return; }
       resetArmed = false; S = freshState(); S.plots.forEach((_, i) => refreshPlot(i)); showUpgrades(); buildTerrarium(); showBuildings(); refreshOrders(false); closePanel(); toast('A fresh start. Welcome to the farm.');
@@ -3079,7 +3096,8 @@
     trails.push({ mesh: mesh2, active: false, t: 0, dur: 2.6, pts: [] });
   }
   function spawnTrail(tr) {
-    const start = view.target.clone().addScaledVector(WIND_DIR, -4.5).addScaledVector(WIND_SIDE, (Math.random() - .5) * 10);
+    const a0 = Math.random() * Math.PI * 2, r0 = Math.sqrt(Math.random()) * 9.5;          // anywhere over the island
+    const start = new THREE.Vector3(Math.cos(a0) * r0, 0, Math.sin(a0) * r0).addScaledVector(WIND_DIR, -3);
     start.y = 1.2 + Math.random() * 1.8;
     const len = 5 + Math.random() * 3, ph = Math.random() * 6, ph2 = Math.random() * 6;
     const loop = Math.random() < .6, at = .35 + Math.random() * .3, w = .18, R = .3 + Math.random() * .22;
@@ -3115,9 +3133,9 @@
     return new THREE.CanvasTexture(cv);
   })();
   const DRIFT = {
-    Summer: { every: 1.1, cols: ['#7fb856', '#94c664', '#6aa653'] },
-    Autumn: { every: .22, cols: ['#e0913a', '#d8642e', '#e8c050', '#b7462b', '#f0a84a'] },
-    Spring: { every: .45, cols: ['#f7c6d6', '#fbe3ea', '#ffffff', '#f2a8c0'] },
+    Summer: { every: 4, cols: ['#7fb856', '#94c664', '#6aa653'] },
+    Autumn: { every: 1.3, cols: ['#e0913a', '#d8642e', '#e8c050', '#b7462b', '#f0a84a'] },
+    Spring: { every: 2.2, cols: ['#f7c6d6', '#fbe3ea', '#ffffff', '#f2a8c0'] },
     Winter: { every: 0, cols: [] }
   };
   const drifters = [];
@@ -3128,6 +3146,11 @@
   }
   let trailClock = 1, leafClock = 0;
   function updateWindFX(dt, t) {
+    if (!S.fx.wind) {                                                    // wind effects switched off in settings
+      trails.forEach(tr => { tr.active = false; tr.mesh.visible = false; });
+      drifters.forEach(lf => { lf.active = false; lf.m.visible = false; });
+      return;
+    }
     const gust = WIND.uWind.value, season = lookSeason || 'Summer';
     // wind trails: more often when it's windier
     trailClock -= dt * gust;
@@ -3135,7 +3158,7 @@
     trails.forEach(tr => {
       if (!tr.active) return;
       tr.t += dt; const k = tr.t / tr.dur * 1.35, u = tr.mesh.material.uniforms;
-      u.uHead.value = Math.min(1, k); u.uTail.value = Math.max(0, k - .5); u.uOpacity.value = .85 * (season === 'Winter' ? .8 : 1);
+      u.uHead.value = Math.min(1, k); u.uTail.value = Math.max(0, k - .5); u.uOpacity.value = .38 * (season === 'Winter' ? .8 : 1);
       if (u.uTail.value >= 1) { tr.active = false; tr.mesh.visible = false; return; }
       drawTrail(tr);
     });
@@ -3144,12 +3167,12 @@
     if (D.every) {
       leafClock -= dt * (.6 + gust * .4);
       if (leafClock <= 0) {
-        leafClock = D.every * (.6 + Math.random() * .8);
+        leafClock = D.every * (.75 + Math.random() * .6);                // spaced out, never a burst
         const lf = drifters.find(q => !q.active);
         if (lf) {
           lf.active = true; lf.life = 0; lf.m.visible = true; lf.ph = Math.random() * 6;
           lf.m.material.color.set(D.cols[Math.floor(Math.random() * D.cols.length)]); lf.m.material.opacity = 1;
-          lf.m.position.copy(view.target).addScaledVector(WIND_DIR, -5 - Math.random() * 2).addScaledVector(WIND_SIDE, (Math.random() - .5) * 10);
+          { const a1 = Math.random() * Math.PI * 2, r1 = Math.sqrt(Math.random()) * 9.5; lf.m.position.set(Math.cos(a1) * r1, 0, Math.sin(a1) * r1).addScaledVector(WIND_DIR, -2); }
           lf.m.position.y = .8 + Math.random() * 2.2;
           lf.vel.copy(WIND_DIR).multiplyScalar(1.1 + Math.random() * .8);
           lf.spin.set(Math.random() * 4 - 2, Math.random() * 4 - 2, Math.random() * 4 - 2);
@@ -3576,6 +3599,7 @@
     stormMix += ((stormOn ? 1 : 0) - stormMix) * Math.min(1, dt * 2);
     scene.background.copy(SKY_SUN).lerp(SKY_RAIN, rainMix).lerp(SKY_STORM, stormMix); scene.fog.color.copy(scene.background);
     sun.intensity = .85 - rainMix * .45 - stormMix * .2; hemi.intensity = .78 - rainMix * .15 - stormMix * .2;
+    snowfall.visible = lookSeason === 'Winter' && fxAmount() > 0; snowGeo.setDrawRange(0, Math.floor(FLAKES * fxAmount()));
     if (snowfall.visible) {
       for (let k = 0; k < FLAKES; k++) {
         const o = k * 3; snowPos[o + 1] -= dt * (.9 + (k % 5) * .15); snowPos[o] += Math.sin(t * .7 + k) * dt * .25;
@@ -3586,7 +3610,8 @@
     updateRainFX(dt);
     updateWindFX(dt, t);
     WIND.uTime.value = t; WIND.uWind.value += ((1 + rainMix * .8 + stormMix * 1.6) - WIND.uWind.value) * Math.min(1, dt);
-    rain.visible = rainMix > .05 && lookSeason !== 'Winter'; rain.material.opacity = .6 * rainMix;
+    rainGeo.setDrawRange(0, Math.floor(DROPS * 2 * fxAmount()));
+    rain.visible = rainMix > .05 && lookSeason !== 'Winter' && fxAmount() > 0; rain.material.opacity = .6 * rainMix;
     if (rain.visible) {
       for (let k = 0; k < DROPS; k++) {
         const o = k * 6; rainPos[o + 1] -= dt * 16; rainPos[o + 4] -= dt * 16;
@@ -3629,7 +3654,7 @@
     // an all-day hailstorm: steady hail over the field and thunder now and then
     stormOn = S.stormDay === S.day;
     if (stormOn && !sleeping) {
-      if (Math.random() < dt * 7) {
+      if (Math.random() < dt * 7 * fxAmount()) {
         const at = new THREE.Vector3(FIELD.x + (Math.random() - .5) * 8, S.upgrades.nets ? 2.8 : 6, FIELD.z + (Math.random() - .5) * 8);
         burst(at, '#ffffff', 5, { up: -3, spread: .6, grav: 14, size: .05, life: S.upgrades.nets ? .12 : .8 });
       }
@@ -3637,7 +3662,7 @@
         : new THREE.Vector3((Math.random() - .5) * 18, 0, (Math.random() - .5) * 18));
     }
     // frost twinkles on frozen beds
-    if (Math.random() < dt * 3) {
+    if (Math.random() < dt * 3 * fxAmount()) {
       const fr = plotViews.filter(v => v.frozen);
       if (fr.length) { const v = fr[Math.floor(Math.random() * fr.length)]; burst(v.g.position.clone().add(new THREE.Vector3((Math.random() - .5) * 1.1, .35 + Math.random() * .45, (Math.random() - .5) * 1.1)), '#ffffff', 1, { up: .2, size: .022, life: .6, grav: 0 }); }
     }
