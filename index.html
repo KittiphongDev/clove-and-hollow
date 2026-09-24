@@ -2599,7 +2599,7 @@
   // and frame) dissolves in a soft dithered circle around the middle of the screen.
   const CUT = { uCut: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 200 }, uDepth: { value: 1 } };
   function seeThrough(m) {
-    if (m.userData.cut) return m; m.userData.cut = true;
+    if (m.__cut) return m; m.__cut = true;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, CUT);
       sh.fragmentShader = 'uniform float uCut; uniform vec2 uCenter; uniform float uRadius; uniform float uDepth;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
@@ -2728,7 +2728,7 @@
   const cutV = new THREE.Vector2();
   const cutP = new THREE.Vector3(), CUT_PTS = [];
   for (const x of [-1, 1]) for (const z of [-1, 1]) { CUT_PTS.push([x * .95, -.3, z * .95]); CUT_PTS.push([x * .7, 1.2, z * .7]); }   // bed corners and plant tops
-  upModels.nets.traverse(o => { if (o.material) o.material = seeThrough(o.material.clone()); });
+  upModels.nets.traverse(o => { if (o.material) seeThrough(o.material); });
   const buildingsHTML = () => `<h3 class="sub">Buildings</h3>` + Object.entries(BUILDINGS).map(([id, b]) => `
       <div class="row">${ICON[id === 'greenhouse' ? 'gh' : id === 'dome' ? 'jar' : 'compost']('i lg')}<div class="what"><b>${b.name}</b><small>${b.note}</small></div>
         <div class="acts">${S.buildings[id] ? '<span class="done">Built</span>' : S.level < b.level ? `<span class="lockt">${ICON.lock()} Level ${b.level}</span>` : `<button class="btn primary" data-act="build" data-arg="${id}" ${S.coins < b.price ? 'disabled' : ''}>${ICON.coin()} ${b.price}</button>`}</div></div>`).join('');
