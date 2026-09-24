@@ -1180,9 +1180,9 @@
     rod.position.set(0, 3.75, 0); barn.add(rod); n.userData.rod = rod;
     upModels.nets = n;
 
-    // windbreak: a clipped hedge thick with real leaves around the back and sides, cypresses standing behind it
+    // windbreak: a clipped hedge of leaves on a woody frame of stems and branches, around the back and sides
     const h = new THREE.Group(), hh = 2 * SPACING + .95, HH = .8, HD = .56;
-    const core = mat('#5b9a47');                                             // shaded inner branches, seen through gaps in the leaves
+    const stickPos = [];                                                    // woody stems and branches inside, merged into one mesh
     const hedgeSnow = new THREE.Group(); hedgeSnow.visible = false; h.userData.snow = hedgeSnow;
     // a painted leaf: pointed oval, midrib and a lighter edge, cut out with alpha
     const leafTex = (() => {
@@ -1225,9 +1225,25 @@
       const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0), topY = HH - HD / 2;
       const seg = new THREE.Group(); seg.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); seg.rotation.y = -ang; h.add(seg); seg.updateMatrix();
       seg.add(box(len + .1, .06, HD + .3, '#6b4a35', 0, .03, 0));                                // mulch strip
-      seg.add(mesh(new THREE.BoxGeometry(len, topY, HD - .04), core, 0, topY / 2, 0));           // leafy mass
-      const cap = mesh(new THREE.CylinderGeometry(HD / 2 - .02, HD / 2 - .02, len, 10, 1, false, 0, Math.PI), core, 0, topY, 0); cap.rotation.z = Math.PI / 2; seg.add(cap);
-      const perSide = Math.round(len * 55), perTop = Math.round(len * 55);
+      // the woody frame: stems every so often, each forking into branches that reach toward the leaves
+      const up = new THREE.Vector3(0, 1, 0), stick = (ax, ay, az, bx, by, bz, r) => {
+        const a = new THREE.Vector3(ax, ay, az), d = new THREE.Vector3(bx - ax, by - ay, bz - az), L = d.length();
+        const g = new THREE.CylinderGeometry(r * .6, r, L, 5).toNonIndexed(); g.translate(0, L / 2, 0);
+        g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize()))); g.translate(a.x, a.y, a.z); g.applyMatrix4(seg.matrix);
+        stickPos.push(...g.attributes.position.array);
+      };
+      for (let k = 0, n = Math.round(len / .32); k < n; k++) {
+        const sx = -len / 2 + (k + .5) * len / n + (hash(k + x0 * 3) - .5) * .12, sz = (hash(k * 2 + z0) - .5) * .18, lean = (hash(k * 3 + x0) - .5) * .2;
+        const tx = sx + lean, ty = topY + .12, tz = sz * .5;
+        stick(sx, 0, sz, tx, ty, tz, .035);                                                     // main stem
+        for (let j = 0; j < 4; j++) {                                                           // side branches toward both faces and the top
+          const f = .25 + j * .18 + hash(k * 7 + j) * .08, bx = sx + (tx - sx) * f, by = ty * f, bz = sz + (tz - sz) * f;
+          const side = j % 2 ? 1 : -1, reach = HD / 2 - .06;
+          stick(bx, by, bz, bx + (hash(k * 5 + j) - .5) * .25, by + .12 + hash(k + j * 9) * .12, side * reach, .018);
+        }
+        stick(tx, ty, tz, tx + .12, ty + .1, tz + .08, .014); stick(tx, ty, tz, tx - .1, ty + .09, tz - .1, .014);   // little fork at the crown
+      }
+      const perSide = Math.round(len * 85), perTop = Math.round(len * 80);
       for (let k = 0; k < perSide * 2; k++) {                                                   // both faces, thinner near the ground
         const side = k % 2 ? 1 : -1, u = hash(k * 1.7 + x0 * 5 + z0 * 3), v = Math.sqrt(hash(k * 2.3 + x0 * 7 + z0 * 11));
         addLeaf(seg, (u - .5) * len, .06 + v * (topY - .06), side * (HD / 2 - .03), 0, (hash(k * .7) - .5) * .4, side, v);
@@ -1252,13 +1268,8 @@
     const leaves = new THREE.InstancedMesh(leafGeo, leafMat, leafXf.length);
     leafXf.forEach((m, k) => { leaves.setMatrixAt(k, m); leaves.setColorAt(k, leafCol[k]); });
     leaves.castShadow = true; leaves.receiveShadow = true; h.add(leaves);
-    for (let k = 0; k < 7; k++) {            // slim cypresses behind the back hedge
-      const x = -hh + .4 + k * (hh * 2 - .8) / 6, tall = 1.9 + hash(k + 950) * .6;
-      const c = new THREE.Group(); c.position.set(x, 0, -hh - .6); h.add(c);
-      c.add(mesh(new THREE.CylinderGeometry(.06, .08, .4, 6), mat('#6b4a35'), 0, .2, 0));
-      c.add(mesh(new THREE.ConeGeometry(.34, tall, 7), mat('#3f7a3a'), 0, .3 + tall / 2, 0));
-      c.add(mesh(new THREE.ConeGeometry(.26, tall * .55, 7), mat('#4a8a43'), 0, .3 + tall * .72, 0));
-    }
+    const sticks = new THREE.BufferGeometry(); sticks.setAttribute('position', new THREE.Float32BufferAttribute(stickPos, 3)); sticks.computeVertexNormals();
+    const frame = new THREE.Mesh(sticks, mat('#7a5a3e')); frame.castShadow = true; h.add(frame);
     h.add(hedgeSnow);
     h.position.set(FIELD.x, 0, FIELD.z); upModels.hedge = h;
     Object.values(upModels).forEach(m => scene.add(m));
