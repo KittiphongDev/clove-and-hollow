@@ -1182,16 +1182,14 @@
 
     // windbreak: a clipped hedge thick with real leaves around the back and sides, cypresses standing behind it
     const h = new THREE.Group(), hh = 2 * SPACING + .95, HH = .8, HD = .56;
-    const core = mat('#2f5a2a');                                             // shaded inner branches, seen through gaps in the leaves
+    const core = mat('#5b9a47');                                             // shaded inner branches, seen through gaps in the leaves
     const hedgeSnow = new THREE.Group(); hedgeSnow.visible = false; h.userData.snow = hedgeSnow;
     // a painted leaf: pointed oval, midrib and a lighter edge, cut out with alpha
     const leafTex = (() => {
-      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 40; const x = cv.getContext('2d');
-      const g = x.createLinearGradient(0, 0, 64, 40); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#c9d6c0');
-      x.fillStyle = g; x.beginPath(); x.moveTo(2, 20); x.bezierCurveTo(18, 2, 46, 2, 62, 20); x.bezierCurveTo(46, 38, 18, 38, 2, 20); x.fill();
-      x.strokeStyle = 'rgba(40,70,30,.55)'; x.lineWidth = 2; x.beginPath(); x.moveTo(4, 20); x.lineTo(60, 20); x.stroke();
-      x.lineWidth = 1; for (let i = 14; i < 56; i += 9) { x.beginPath(); x.moveTo(i, 20); x.lineTo(i + 6, 11); x.moveTo(i, 20); x.lineTo(i + 6, 29); x.stroke(); }
-      const t = new THREE.CanvasTexture(cv); return t;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+      const g = x.createRadialGradient(28, 20, 2, 32, 24, 30); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e3ecd9');
+      x.fillStyle = g; x.beginPath(); x.moveTo(3, 24); x.bezierCurveTo(10, 3, 50, 1, 61, 22); x.bezierCurveTo(52, 45, 12, 46, 3, 24); x.fill();
+      return new THREE.CanvasTexture(cv);
     })();
     const leafMat = seeThrough(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: .45, side: THREE.DoubleSide, roughness: .8 }));
     const cutHook = leafMat.onBeforeCompile;
@@ -1204,9 +1202,9 @@
         transformed.x += .014 * fl * uWind * (position.x + .06) * 8.;
         transformed.z += .01 * fl * uWind;`);
     };
-    const leafGeo = new THREE.PlaneGeometry(.13, .08);
+    const leafGeo = new THREE.PlaneGeometry(.19, .14);
     const leafXf = [], leafCol = [];
-    const LEAF_GREENS = ['#3f7a34', '#4a8a3c', '#56984a', '#62a552', '#6fb05a'].map(c => new THREE.Color(c));
+    const LEAF_GREENS = ['#6aa653', '#78b35e', '#86bf68', '#94c973', '#a5d47f'].map(c => new THREE.Color(c));
     const Z = new THREE.Vector3(0, 0, 1), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), nrm = new THREE.Vector3(), pt = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     let seed = 0;
     const addLeaf = (seg, lx, ly, lz, nx, ny, nz, shade) => {
@@ -1229,7 +1227,7 @@
       seg.add(box(len + .1, .06, HD + .3, '#6b4a35', 0, .03, 0));                                // mulch strip
       seg.add(mesh(new THREE.BoxGeometry(len, topY, HD - .04), core, 0, topY / 2, 0));           // leafy mass
       const cap = mesh(new THREE.CylinderGeometry(HD / 2 - .02, HD / 2 - .02, len, 10, 1, false, 0, Math.PI), core, 0, topY, 0); cap.rotation.z = Math.PI / 2; seg.add(cap);
-      const perSide = Math.round(len * 150), perTop = Math.round(len * 150);
+      const perSide = Math.round(len * 55), perTop = Math.round(len * 55);
       for (let k = 0; k < perSide * 2; k++) {                                                   // both faces, thinner near the ground
         const side = k % 2 ? 1 : -1, u = hash(k * 1.7 + x0 * 5 + z0 * 3), v = Math.sqrt(hash(k * 2.3 + x0 * 7 + z0 * 11));
         addLeaf(seg, (u - .5) * len, .06 + v * (topY - .06), side * (HD / 2 - .03), 0, (hash(k * .7) - .5) * .4, side, v);
@@ -1239,7 +1237,7 @@
         addLeaf(seg, (u - .5) * len, topY + Math.cos(th) * r, Math.sin(th) * r, 0, Math.cos(th), Math.sin(th), 1);
       }
       for (let k = 0; k < Math.round(len * 2); k++) {                                           // a few bare twigs at the foot
-        const tw = mesh(new THREE.CylinderGeometry(.008, .014, .22, 4), mat('#5a3f2c'), (hash(k + x0) - .5) * len, .08, (k % 2 ? 1 : -1) * (HD / 2 - .02));
+        const tw = mesh(new THREE.CylinderGeometry(.008, .014, .22, 4), mat('#7a5a3e'), (hash(k + x0) - .5) * len, .08, (k % 2 ? 1 : -1) * (HD / 2 - .02));
         tw.rotation.x = (k % 2 ? 1 : -1) * .9; tw.rotation.z = (hash(k * 3 + z0) - .5) * .8; seg.add(tw);
       }
       for (let k = 0; k < Math.round(len * .9); k++)                                            // a few little flowers
