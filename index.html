@@ -928,6 +928,73 @@
     fl.add(mesh(new THREE.CylinderGeometry(.015, .015, .22, 3), mat('#5f8a48'), 0, .11, 0));
     fl.add(mesh(new THREE.SphereGeometry(.07, 6, 4), mat(flowerCols[k % 4]), 0, .24, 0));
   }
+  // ----- windy grass: ~800 tufts of three blades, one instanced draw, swaying in a rolling breeze -----
+  const openGround = (x, z, pad) => isFree(x, z, pad) && Math.hypot(x, z) < 11.2 &&
+    Math.hypot(x + 8.4, z + 3.8) > 1.2 && Math.hypot(x + 8.2, z - 2.6) > 1.2;                     // not in the well or water tower
+  const tuftGeo = (() => {
+    const pos = [], col = [];
+    for (let b = 0; b < 3; b++) {
+      const a = b / 3 * Math.PI * 2 + .3, lean = .12, h = .28 + b * .04, w = .045;
+      const cx = Math.cos(a), cz = Math.sin(a), px = -cz * w, pz = cx * w;
+      pos.push(px, 0, pz, -px, 0, -pz, cx * lean, h, cz * lean);
+      col.push(.62, .62, .62, .62, .62, .62, 1.12, 1.12, 1.12);                                     // darker at the roots, bright tips
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals(); return g;
+  })();
+  const WIND = { uTime: { value: 0 }, uWind: { value: 1 } };
+  const grassMat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, roughness: .95 });
+  grassMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, WIND);
+    sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wpos = instanceMatrix * vec4(position, 1.);
+      float hgt = position.y / .36;
+      float gust = sin(uTime * 1.7 + wpos.x * .55 + wpos.z * .35) * .6 + sin(uTime * 3.3 + wpos.x * 1.9 - wpos.z * 1.3) * .25;
+      transformed.x += gust * .13 * uWind * hgt * hgt;
+      transformed.z += gust * .05 * uWind * hgt * hgt;`);
+  };
+  const GRASS_N = 820, grass = new THREE.InstancedMesh(tuftGeo, grassMat, GRASS_N), grassSeeds = [];
+  {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    let n = 0;
+    for (let k = 0; n < GRASS_N && k < GRASS_N * 4; k++) {
+      const a = hash(k + 1200) * Math.PI * 2, r = 1.5 + Math.sqrt(hash(k + 1201)) * 9.8, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!openGround(x, z, .1)) continue;
+      const size = .7 + hash(k + 1202) * .7;
+      m4.compose(ps.set(x, 0, z), q.setFromAxisAngle(up, hash(k + 1203) * 6.28), sc.set(size, size * (.8 + hash(k + 1204) * .5), size));
+      grass.setMatrixAt(n, m4); grassSeeds.push(hash(k + 1205)); n++;
+    }
+    grass.count = n;
+  }
+  grass.receiveShadow = true; scene.add(grass);
+  const GRASS_TONES = {
+    Spring: ['#8fd062', '#a3dc6e', '#7cc257'], Summer: ['#6fae45', '#5f9c3c', '#86bf52'],
+    Autumn: ['#c9b95a', '#d4a24a', '#b3b458', '#c98a3e'], Winter: ['#d6e4e8', '#c4d6cf', '#e9f1f3']
+  };
+  function tintGrass(season) {
+    const tones = GRASS_TONES[season], c = new THREE.Color();
+    for (let k = 0; k < grass.count; k++) grass.setColorAt(k, c.set(tones[Math.floor(grassSeeds[k] * tones.length)]));
+    if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  }
+
+  // ----- rocks: low-poly boulders and pebble clusters, mossy in the warm months, snow-capped in winter -----
+  const rocks = [];
+  for (let k = 0, placed = 0; k < 160 && placed < 42; k++) {
+    const a = hash(k + 1500) * Math.PI * 2, r = 2 + Math.sqrt(hash(k + 1501)) * 9.2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const big = hash(k + 1502) < .3, size = big ? .28 + hash(k + 1503) * .3 : .08 + hash(k + 1503) * .12;
+    if (!openGround(x, z, size + .2)) continue;
+    placed++;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = hash(k + 1504) * 6.28;
+    const grey = ['#a39f96', '#8f8a82', '#b5afa3', '#9a958c'][k % 4];
+    const main = mesh(new THREE.DodecahedronGeometry(size, 0), mat(grey), 0, size * .45, 0); main.scale.set(1, .7 + hash(k + 1505) * .3, .85); g.add(main);
+    if (big) for (let j = 0; j < 2; j++) g.add(mesh(new THREE.DodecahedronGeometry(size * .35, 0), mat(grey), (j ? 1 : -1) * size * .9, size * .15, size * .4));
+    const moss = mesh(new THREE.SphereGeometry(size * .8, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2.6), mat('#6f9e58'), 0, size * .62, 0); moss.scale.y = .45; moss.visible = false; g.add(moss);
+    const snowCap = mesh(new THREE.SphereGeometry(size * .85, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2.6), mat('#f4f8fa'), 0, size * .66, 0); snowCap.scale.y = .5; snowCap.visible = false; g.add(snowCap);
+    g.userData = { moss, snowCap, mossy: big && hash(k + 1506) < .6 };
+    scene.add(g); rocks.push(g);
+  }
+
   for (let k = 0; k < 9; k++) {   // stepping stones: field → stall
     const t = k / 8, x = FIELD.x + 3.5 + t * 3.5 + Math.sin(k) * .2, z = FIELD.z + 4 + t * 1.2;
     const st = mesh(new THREE.CylinderGeometry(.3 + hash(k) * .1, .32, .06, 7), mat('#cbc3b3'), x, .03, z);
@@ -1150,6 +1217,8 @@
       u.snow.visible = winter; u.bloom.visible = hash(j + 33) < L.bloom;
     });
     flowers.forEach(f => { f.visible = hash(f.userData.k + 811) < L.flowers; });
+    tintGrass(season);
+    rocks.forEach(r => { r.userData.snowCap.visible = winter; r.userData.moss.visible = !winter && r.userData.mossy && season !== 'Autumn'; });
     floaters.forEach(f => { f.visible = !winter; });
     barn.userData.snow.visible = winter; if (wellG.userData_snow) wellG.userData_snow.visible = winter;
     snowfall.visible = winter; leafLitter.visible = season === 'Autumn';
@@ -3291,6 +3360,7 @@
       snowGeo.attributes.position.needsUpdate = true;
     }
     updateRainFX(dt);
+    WIND.uTime.value = t; WIND.uWind.value += ((1 + rainMix * .8 + stormMix * 1.6) - WIND.uWind.value) * Math.min(1, dt);
     rain.visible = rainMix > .05 && lookSeason !== 'Winter'; rain.material.opacity = .6 * rainMix;
     if (rain.visible) {
       for (let k = 0; k < DROPS; k++) {
