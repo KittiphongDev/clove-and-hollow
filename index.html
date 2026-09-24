@@ -1180,14 +1180,41 @@
     rod.position.set(0, 3.75, 0); barn.add(rod); n.userData.rod = rod;
     upModels.nets = n;
 
-    const h = new THREE.Group(), hh = 2 * SPACING + .95;
-    const edge = [];
-    for (let k = -4; k <= 4; k++) { edge.push([k * hh / 4, -hh]); }
-    for (let k = -3; k <= 2; k++) { edge.push([-hh, k * hh / 4]); edge.push([hh, k * hh / 4]); }
-    edge.forEach(([x, z], k) => {
-      const b = mesh(new THREE.IcosahedronGeometry(.55 + hash(k + 700) * .2, 0), mat(k % 2 ? '#5f9a4a' : '#6aa653'), x, .5, z);
-      b.scale.y = 1.2; h.add(b);
-    });
+    // windbreak: a clipped hedge wall with a rounded top around the back and sides, cypresses standing behind it
+    const h = new THREE.Group(), hh = 2 * SPACING + .95, HH = .8, HD = .56;
+    const greens = ['#4f8a3e', '#57944a', '#4a8239'].map(c => mat(c)), leafy = ['#67a651', '#5d9c48'].map(c => mat(c));
+    const hedgeSnow = new THREE.Group(); hedgeSnow.visible = false; h.userData.snow = hedgeSnow;
+    const run = (x0, z0, x1, z1) => {                        // one straight stretch of hedge, built from short segments
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .9)), ang = Math.atan2(z1 - z0, x1 - x0);
+      const seg = new THREE.Group(); seg.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); seg.rotation.y = -ang; h.add(seg);
+      seg.add(box(len + .1, .06, HD + .25, '#6b4a35', 0, .03, 0));                               // mulch strip
+      for (let k = 0; k < n; k++) {
+        const L = len / n, cx = -len / 2 + L * (k + .5), gm = greens[(((k + Math.round(x0 * 3)) % 3) + 3) % 3];
+        seg.add(mesh(new THREE.BoxGeometry(L + .02, HH - HD / 2, HD), gm, cx, (HH - HD / 2) / 2, 0));
+        const top = mesh(new THREE.CylinderGeometry(HD / 2, HD / 2, L + .02, 10, 1, false, 0, Math.PI), gm, cx, HH - HD / 2, 0);
+        top.rotation.z = Math.PI / 2; seg.add(top);                                               // rounded top along the run
+        for (let j = 0; j < 3; j++) {                                                               // bushy clumps so it isn't a flat wall
+          const s2 = hash(k * 7 + j + x0 * 13), cl = mesh(new THREE.IcosahedronGeometry(.16 + s2 * .08, 0), leafy[j % 2],
+            cx + (j - 1) * L * .3, .25 + s2 * .45, (j % 2 ? 1 : -1) * (HD / 2 - .02));
+          cl.scale.z = .6; seg.add(cl);
+        }
+        if (hash(k * 3 + x0 + z0) < .35) seg.add(mesh(new THREE.SphereGeometry(.035, 6, 4), mat(hash(k + z0) < .5 ? '#f7c6d6' : '#fbf6ea'), cx + .15, .45, HD / 2 + .01));
+        const sn = mesh(new THREE.CylinderGeometry(HD / 2 + .02, HD / 2 + .02, L + .04, 10, 1, false, 0, Math.PI), mat('#f4f8fa'), 0, 0, 0);
+        sn.rotation.z = Math.PI / 2; const snowSeg = new THREE.Group(); snowSeg.position.copy(seg.position); snowSeg.rotation.copy(seg.rotation);
+        sn.position.set(cx, HH - HD / 2 + .025, 0); sn.scale.set(1, 1, .55); snowSeg.add(sn); hedgeSnow.add(snowSeg);
+      }
+    };
+    run(-hh, -hh, hh, -hh);                  // back
+    run(-hh, -hh, -hh, hh * .45);            // left
+    run(hh, -hh, hh, hh * .45);              // right
+    for (let k = 0; k < 7; k++) {            // slim cypresses behind the back hedge
+      const x = -hh + .4 + k * (hh * 2 - .8) / 6, tall = 1.9 + hash(k + 950) * .6;
+      const c = new THREE.Group(); c.position.set(x, 0, -hh - .6); h.add(c);
+      c.add(mesh(new THREE.CylinderGeometry(.06, .08, .4, 6), mat('#6b4a35'), 0, .2, 0));
+      c.add(mesh(new THREE.ConeGeometry(.34, tall, 7), mat('#3f7a3a'), 0, .3 + tall / 2, 0));
+      c.add(mesh(new THREE.ConeGeometry(.26, tall * .55, 7), mat('#4a8a43'), 0, .3 + tall * .72, 0));
+    }
+    h.add(hedgeSnow);
     h.position.set(FIELD.x, 0, FIELD.z); upModels.hedge = h;
     Object.values(upModels).forEach(m => scene.add(m));
   })();
@@ -1226,6 +1253,7 @@
     });
     flowers.forEach(f => { f.visible = hash(f.userData.k + 811) < L.flowers; });
     tintGrass(season);
+    if (upModels.hedge && upModels.hedge.userData.snow) upModels.hedge.userData.snow.visible = winter;
     rocks.forEach(r => { r.userData.snowCap.visible = winter; r.userData.moss.visible = !winter && r.userData.mossy && season !== 'Autumn'; });
     floaters.forEach(f => { f.visible = !winter; });
     barn.userData.snow.visible = winter; if (wellG.userData_snow) wellG.userData_snow.visible = winter;
