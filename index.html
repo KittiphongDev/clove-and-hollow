@@ -932,30 +932,21 @@
   const openGround = (x, z, pad) => isFree(x, z, pad) && Math.hypot(x, z) < 11.2 &&
     Math.hypot(x + 8.4, z + 3.8) > 1.2 && Math.hypot(x + 8.2, z - 2.6) > 1.2;                     // not in the well or water tower
   const tuftGeo = (() => {
-    const pos = [], col = [], nor = [], idx = [];
-    for (let bl = 0; bl < 5; bl++) {
-      const a = bl / 5 * Math.PI * 2 + .4, h = .16 + (bl % 3) * .035, w = .05, bend = .09;
-      const cx = Math.cos(a), cz = Math.sin(a), px = -cz, pz = cx, base = pos.length / 3;
-      // a blade = 3 rows (root, middle, rounded tip) curving outward
-      [[0, 1, 0], [.55, .75, .35], [1, .28, 1]].forEach(([t, wid, out], row) => {
-        const y = h * t, ox = cx * bend * out, oz = cz * bend * out;
-        pos.push(ox + px * w * wid, y, oz + pz * w * wid, ox - px * w * wid, y, oz - pz * w * wid);
-        const shade = .78 + t * .34; col.push(shade, shade, shade * .96, shade, shade, shade * .96);
-        nor.push(0, 1, 0, 0, 1, 0);
-      });
-      idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4, base + 3, base + 5, base + 4);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+    const pos = [], m = new THREE.Matrix4(), e = new THREE.Euler();
+    [[0, 0, .24, 0, .06], [.07, .04, .19, 2.1, .045], [-.06, .05, .17, 4.2, .045]].forEach(([x, z, h, rot, r]) => {
+      const c = new THREE.ConeGeometry(r, h, 4).toNonIndexed(); c.translate(0, h / 2, 0);
+      c.applyMatrix4(m.makeRotationFromEuler(e.set(Math.cos(rot) * .22, rot, Math.sin(rot) * .22))); c.translate(x, 0, z);
+      pos.push(...c.attributes.position.array);
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
   })();
   const WIND = { uTime: { value: 0 }, uWind: { value: 1 } };
-  const grassMat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide, roughness: .95 });
+  const grassMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, flatShading: true });
   grassMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, WIND);
     sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wpos = instanceMatrix * vec4(position, 1.);
-      float hgt = position.y / .23;
+      float hgt = position.y / .25;
       float gust = sin(uTime * 1.7 + wpos.x * .55 + wpos.z * .35) * .6 + sin(uTime * 3.3 + wpos.x * 1.9 - wpos.z * 1.3) * .25;
       transformed.x += gust * .07 * uWind * hgt * hgt;
       transformed.z += gust * .03 * uWind * hgt * hgt;`);
@@ -982,10 +973,11 @@
   grass.receiveShadow = true; scene.add(grass);
   function tintGrass(season) {
     const base = new THREE.Color(SEASON_LOOK[season].grass), c = new THREE.Color();
-    const lift = season === 'Winter' ? new THREE.Color('#dfe9ec') : new THREE.Color(season === 'Autumn' ? '#e0c46a' : '#c8e6a0');
-    for (let k = 0; k < grass.count; k++) grass.setColorAt(k, c.copy(base).lerp(lift, .15 + grassSeeds[k] * .3));
+    const deep = new THREE.Color(season === 'Winter' ? '#b9cdd2' : season === 'Autumn' ? '#8f9a4e' : '#5f9a45');
+    for (let k = 0; k < grass.count; k++) grass.setColorAt(k, c.copy(base).lerp(deep, .45 + grassSeeds[k] * .25));
     if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
   }
+
 
   // ----- rocks: low-poly boulders and pebble clusters, mossy in the warm months, snow-capped in winter -----
   const rocks = [];
@@ -1211,7 +1203,7 @@
   const SEASON_LOOK = {
     Spring: { grass: '#a8d77e', side: '#8b6a4b', sky: '#cfe8e8', trees: ['#7cc15e', '#8fcf6a', '#6fb455'], bloom: .45, flowers: 1, shallow: '#a6dcd6', deep: '#4f9fae' },
     Summer: { grass: '#8cbf58', side: '#8b6a4b', sky: '#c4e5ec', trees: ['#4f8f3f', '#5d9c46', '#467f39'], bloom: 0, flowers: .7, shallow: '#9ad9d2', deep: '#3f95a8' },
-    Autumn: { grass: '#b9c46a', side: '#8b6a4b', sky: '#dde4d6', trees: ['#e0913a', '#d8642e', '#e8c050', '#b7462b'], bloom: 0, flowers: .3, shallow: '#a9d6cf', deep: '#56979f' },
+    Autumn: { grass: '#9d9a5e', side: '#8b6a4b', sky: '#dde4d6', trees: ['#e0913a', '#d8642e', '#e8c050', '#b7462b'], bloom: 0, flowers: .3, shallow: '#a9d6cf', deep: '#56979f' },
     Winter: { grass: '#eef3f5', side: '#9b8570', sky: '#dfe9ee', trees: ['#7f9a86', '#8aa391', '#76917e'], bloom: 0, flowers: 0, shallow: '#d3ecf0', deep: '#6fa6b6' }
   };
   const SEA = { shallow: new THREE.Color('#a6dcd6'), deep: new THREE.Color('#4f9fae') };
