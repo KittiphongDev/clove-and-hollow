@@ -2927,7 +2927,7 @@
   // before it's built, the greenhouse spot is a little grove: a few island trees and grass tufts
   const ghSite = new THREE.Group();
   (function buildGrove() {
-    const spots = [[-1.5, -1.3, 1], [1.4, -1.6, .85], [-.2, .3, 1.1], [1.6, 1.3, .9], [-1.7, 1.5, .8]];
+    const spots = [[-2.2, -1.9, 1], [2.1, -2.3, .85], [-.1, .2, 1.1], [2.4, 1.9, .9], [-2.5, 2.2, .8]];   // well spaced
     spots.forEach(([x, z, s], j) => {
       const k = 200 + j, t = new THREE.Group();
       t.add(mesh(new THREE.CylinderGeometry(.14, .2, 1.1, 6), mat('#7a5a3e'), 0, .55, 0));
@@ -2943,7 +2943,7 @@
       ghSite.add(t); trees.push(t);
     });
     for (let k = 0; k < 30; k++) {                                  // grass tufts: three leaning cones, like the rest of the island
-      const x = (hash(k + 700) - .5) * 4.4, z = (hash(k + 701) - .5) * 4.4, tuft = new THREE.Group();
+      const x = (hash(k + 700) - .5) * 6, z = (hash(k + 701) - .5) * 6, tuft = new THREE.Group();
       tuft.position.set(x, 0, z); tuft.rotation.y = hash(k + 702) * 6; tuft.scale.setScalar(.8 + hash(k + 703) * .6);
       [[0, 0, .24, 0, .06], [.07, .04, .19, 2.1, .045], [-.06, .05, .17, 4.2, .045]].forEach(([cx, cz, h, rot, r]) => {
         const c = mesh(new THREE.ConeGeometry(r, h, 4), mat(k % 3 ? '#6fa04e' : '#7fb05a'), cx, h / 2, cz);
