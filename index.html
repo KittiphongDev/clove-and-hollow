@@ -1186,12 +1186,20 @@
     const hedgeSnow = new THREE.Group(); hedgeSnow.visible = false; h.userData.snow = hedgeSnow;
     // a painted leaf: pointed oval, midrib and a lighter edge, cut out with alpha
     const leafTex = (() => {
-      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
-      const g = x.createRadialGradient(28, 20, 2, 32, 24, 30); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e3ecd9');
-      x.fillStyle = g; x.beginPath(); x.moveTo(3, 24); x.bezierCurveTo(10, 3, 50, 1, 61, 22); x.bezierCurveTo(52, 45, 12, 46, 3, 24); x.fill();
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+      const leaf = (cx, cy, rx, ry, rot, shade) => {
+        x.save(); x.translate(cx, cy); x.rotate(rot);
+        x.fillStyle = `rgb(${shade},${shade},${shade})`; x.beginPath(); x.moveTo(-rx, 0);
+        x.bezierCurveTo(-rx * .5, -ry * 1.3, rx * .5, -ry * 1.3, rx, 0); x.bezierCurveTo(rx * .5, ry * 1.3, -rx * .5, ry * 1.3, -rx, 0); x.fill();
+        x.restore();
+      };
+      // back leaves a little darker, front ones lighter: gives each clump its own soft depth
+      [[64, 64, 34, 24, 0, 214], [40, 50, 26, 18, -.7, 224], [88, 50, 26, 18, .7, 224], [44, 84, 26, 18, .6, 232], [86, 84, 26, 18, -.6, 232],
+       [64, 36, 24, 17, 1.57, 240], [64, 94, 24, 17, 1.57, 244], [30, 66, 20, 14, 0, 246], [98, 66, 20, 14, 0, 246], [64, 64, 22, 16, .3, 255]]
+        .forEach(l => leaf(...l));
       return new THREE.CanvasTexture(cv);
     })();
-    const leafMat = seeThrough(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: .45, side: THREE.DoubleSide, roughness: .8 }));
+    const leafMat = seeThrough(new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: .45, roughness: .85 }));
     const cutHook = leafMat.onBeforeCompile;
     leafMat.onBeforeCompile = sh => {                                        // see-through in close-ups, plus a flutter in the wind
       cutHook(sh);
@@ -1199,25 +1207,24 @@
       sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 lw = instanceMatrix * vec4(0., 0., 0., 1.);
         float fl = sin(uTime * 2.4 + lw.x * 1.9 + lw.z * 1.4 + lw.y * 4.) * .5 + .5;
-        transformed.x += .014 * fl * uWind * (position.x + .06) * 8.;
-        transformed.z += .01 * fl * uWind;`);
+        transformed.x += .01 * fl * uWind;
+        transformed.y += .006 * fl * uWind;`);
     };
-    const leafGeo = new THREE.PlaneGeometry(.19, .14);
+    const leafGeo = new THREE.PlaneGeometry(.36, .36);
     const leafXf = [], leafCol = [];
-    const LEAF_GREENS = ['#6aa653', '#78b35e', '#86bf68', '#94c973', '#a5d47f'].map(c => new THREE.Color(c));
+    const LEAF_GREENS = ['#5f9e4a', '#68a852', '#72b15a', '#7cba62', '#88c46c'].map(c => new THREE.Color(c));
     const Z = new THREE.Vector3(0, 0, 1), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), nrm = new THREE.Vector3(), pt = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     let seed = 0;
     const addLeaf = (seg, lx, ly, lz, nx, ny, nz, shade) => {
       seed++;
       nrm.set(nx, ny, nz).normalize();
-      const out = .015 + hash(seed * 1.3) * .05;
+      const out = hash(seed * 1.3) * .03;
       pt.set(lx + nx * out, ly + ny * out, lz + nz * out).applyMatrix4(seg.matrix);
       nrm.transformDirection(seg.matrix);
       qa.setFromUnitVectors(Z, nrm);
       qb.setFromAxisAngle(nrm, hash(seed * 2.7) * Math.PI * 2);                                  // any twist around its normal
       qa.premultiply(qb);
-      qb.setFromAxisAngle(new THREE.Vector3(1, 0, 0), (hash(seed * 3.1) - .5) * .9); qa.multiply(qb);   // tilt a little off the surface
-      const sc = .8 + hash(seed * 4.3) * .5;
+      const sc = .85 + hash(seed * 4.3) * .35;
       leafXf.push(new THREE.Matrix4().compose(pt.clone(), qa.clone(), one.clone().multiplyScalar(sc)));
       leafCol.push(LEAF_GREENS[Math.min(4, Math.floor(shade * 3 + hash(seed * 5.9) * 2.4))]);
     };
@@ -1232,21 +1239,21 @@
         g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize()))); g.translate(a.x, a.y, a.z); g.applyMatrix4(seg.matrix);
         stickPos.push(...g.attributes.position.array);
       };
-      for (let k = 0, n = Math.round(len / .32); k < n; k++) {
-        const sx = -len / 2 + (k + .5) * len / n + (hash(k + x0 * 3) - .5) * .12, sz = (hash(k * 2 + z0) - .5) * .18, lean = (hash(k * 3 + x0) - .5) * .2;
-        const tx = sx + lean, ty = topY + .12, tz = sz * .5;
-        stick(sx, 0, sz, tx, ty, tz, .035);                                                     // main stem
-        for (let j = 0; j < 4; j++) {                                                           // side branches toward both faces and the top
-          const f = .25 + j * .18 + hash(k * 7 + j) * .08, bx = sx + (tx - sx) * f, by = ty * f, bz = sz + (tz - sz) * f;
-          const side = j % 2 ? 1 : -1, reach = HD / 2 - .06;
-          stick(bx, by, bz, bx + (hash(k * 5 + j) - .5) * .25, by + .12 + hash(k + j * 9) * .12, side * reach, .018);
+      for (let k = 0, n = Math.round(len / .3); k < n; k++) {                                // woody stems showing at the foot
+        const sx = -len / 2 + (k + .5) * len / n + (hash(k + x0 * 3) - .5) * .1;
+        for (const side of [-1, 1]) {
+          const z = side * (HD / 2 - .1 - hash(k * 3 + side + z0) * .06);
+          stick(sx, 0, z, sx + (hash(k * 5 + side) - .5) * .12, .34, z * .7, .03);
+          stick(sx, .14, z * .95, sx + (hash(k * 9 + side) - .5) * .2, .3, z * 1.1, .014);
         }
-        stick(tx, ty, tz, tx + .12, ty + .1, tz + .08, .014); stick(tx, ty, tz, tx - .1, ty + .09, tz - .1, .014);   // little fork at the crown
       }
-      const perSide = Math.round(len * 85), perTop = Math.round(len * 80);
+      const massM = new THREE.MeshStandardMaterial({ color: '#5a9646', roughness: .9 });
+      seg.add(mesh(new THREE.BoxGeometry(len, topY - .2, HD - .1), seeThrough(massM), 0, .2 + (topY - .2) / 2, 0));
+      const cap = mesh(new THREE.CylinderGeometry(HD / 2 - .05, HD / 2 - .05, len, 14, 1, false, 0, Math.PI), massM, 0, topY, 0); cap.rotation.z = Math.PI / 2; seg.add(cap);
+      const perSide = Math.round(len * 26), perTop = Math.round(len * 24);
       for (let k = 0; k < perSide * 2; k++) {                                                   // both faces, thinner near the ground
         const side = k % 2 ? 1 : -1, u = hash(k * 1.7 + x0 * 5 + z0 * 3), v = Math.sqrt(hash(k * 2.3 + x0 * 7 + z0 * 11));
-        addLeaf(seg, (u - .5) * len, .06 + v * (topY - .06), side * (HD / 2 - .03), 0, (hash(k * .7) - .5) * .4, side, v);
+        addLeaf(seg, (u - .5) * len, .22 + v * (topY - .22), side * (HD / 2 - .03), 0, (hash(k * .7) - .5) * .25, side, .4 + v * .6);
       }
       for (let k = 0; k < perTop; k++) {                                                        // over the rounded top
         const u = hash(k * 3.3 + x0 * 2 + z0 * 9), th = (hash(k * 4.1 + z0) - .5) * Math.PI, r = HD / 2 - .03;
@@ -1267,7 +1274,7 @@
     run(hh, -hh, hh, hh * .45);              // right
     const leaves = new THREE.InstancedMesh(leafGeo, leafMat, leafXf.length);
     leafXf.forEach((m, k) => { leaves.setMatrixAt(k, m); leaves.setColorAt(k, leafCol[k]); });
-    leaves.castShadow = true; leaves.receiveShadow = true; h.add(leaves);
+    leaves.castShadow = true; h.add(leaves);          // no self-shadowing: that speckles the clumps dark
     const sticks = new THREE.BufferGeometry(); sticks.setAttribute('position', new THREE.Float32BufferAttribute(stickPos, 3)); sticks.computeVertexNormals();
     const frame = new THREE.Mesh(sticks, mat('#7a5a3e')); frame.castShadow = true; h.add(frame);
     h.add(hedgeSnow);
