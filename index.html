@@ -1202,7 +1202,7 @@
         transformed.x += .01 * fl * uWind;
         transformed.y += .006 * fl * uWind;`);
     };
-    const leafGeo = new THREE.PlaneGeometry(.15, .19);
+    const leafGeo = new THREE.PlaneGeometry(.17, .22); leafGeo.translate(0, -.04, 0);
     const leafXf = [], leafCol = [];
     const LEAF_GREENS = ['#79ad4a', '#7cb04c', '#7fb34e', '#83b751', '#87ba54'].map(c => new THREE.Color(c));   // almost the body colour: one soft mass
     const Z = new THREE.Vector3(0, 0, 1), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), nrm = new THREE.Vector3(), pt = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
@@ -1210,7 +1210,7 @@
     const addLeaf = (seg, lx, ly, lz, nx, ny, nz, shade) => {
       seed++;
       nrm.set(nx, ny, nz).normalize();
-      pt.set(lx + nx * .015, ly + ny * .015, lz + nz * .015).applyMatrix4(seg.matrix);
+      pt.set(lx - nx * .015, ly - ny * .015, lz - nz * .015).applyMatrix4(seg.matrix);
       nrm.transformDirection(seg.matrix);
       const down = new THREE.Vector3(0, -1, 0).addScaledVector(nrm, nrm.y);                    // "downhill" along the surface
       if (down.lengthSq() < .01) down.set(Math.cos(seed), 0, Math.sin(seed)).addScaledVector(nrm, -nrm.dot(down));
@@ -1218,7 +1218,7 @@
       const upL = down.clone().negate(), xL = new THREE.Vector3().crossVectors(upL, nrm);
       qa.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xL, upL, nrm));
       qb.setFromAxisAngle(new THREE.Vector3(0, 0, 1), (hash(seed * 2.7) - .5) * .7); qa.multiply(qb);   // a little sway left/right
-      qb.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -.5 - hash(seed * 3.1) * .25); qa.multiply(qb);  // lift the tip away from the body
+      qb.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -.28 - hash(seed * 3.1) * .2); qa.multiply(qb);  // lift the tip away from the body
       const sc = .85 + hash(seed * 4.3) * .35;
       leafXf.push(new THREE.Matrix4().compose(pt.clone(), qa.clone(), one.clone().multiplyScalar(sc)));
       leafCol.push(LEAF_GREENS[Math.min(4, Math.floor(shade * 3 + hash(seed * 5.9) * 2.4))]);
@@ -1242,27 +1242,40 @@
           stick(sx, .14, z * .95, sx + (hash(k * 9 + side) - .5) * .2, .3, z * 1.1, .014);
         }
       }
-      const massM = new THREE.MeshStandardMaterial({ color: '#7cb04c', roughness: .95 });
-      seg.add(mesh(new THREE.BoxGeometry(len, topY - .2, HD - .1), seeThrough(massM), 0, .2 + (topY - .2) / 2, 0));
-      const cap = mesh(new THREE.CylinderGeometry(HD / 2 - .05, HD / 2 - .05, len, 14, 1, false, 0, Math.PI), massM, 0, topY, 0); cap.rotation.z = Math.PI / 2; seg.add(cap);
-      const perSide = Math.round(len * 34), perTop = Math.round(len * 30);
-      for (let k = 0; k < perSide * 2; k++) {                                                   // both faces, thinner near the ground
-        const side = k % 2 ? 1 : -1, u = hash(k * 1.7 + x0 * 5 + z0 * 3), v = Math.sqrt(hash(k * 2.3 + x0 * 7 + z0 * 11));
-        addLeaf(seg, (u - .5) * len, .22 + v * (topY - .22), side * (HD / 2 - .03), 0, (hash(k * .7) - .5) * .25, side, .4 + v * .6);
+      // the body: a row of joined, lumpy bush blobs of different sizes, not a straight box
+      const massM = seeThrough(new THREE.MeshStandardMaterial({ color: '#76ab48', roughness: .95 }));
+      const blobGeo = new THREE.SphereGeometry(1, 18, 12), blobs = [];
+      const nB = Math.max(2, Math.round(len / .42));
+      for (let k = 0; k < nB; k++) {
+        const hs = hash(k * 3.7 + x0 * 2 + z0), rx = .34 + hash(k + x0 + 1.3) * .14, ry = .36 + hs * .14, rz = HD / 2 + .02 + hash(k * 5 + z0) * .06;
+        const c = new THREE.Vector3(-len / 2 + (k + .5) * len / nB + (hs - .5) * .08, ry * .82, (hash(k * 7 + x0) - .5) * .06);
+        blobs.push({ c, r: new THREE.Vector3(rx, ry, rz) });
+        if (hash(k * 11 + z0) < .55) blobs.push({ c: c.clone().add(new THREE.Vector3((hs - .5) * .2, ry * .72, 0)), r: new THREE.Vector3(rx * .62, ry * .55, rz * .7) });   // a bump on top
       }
-      for (let k = 0; k < perTop; k++) {                                                        // over the rounded top
-        const u = hash(k * 3.3 + x0 * 2 + z0 * 9), th = (hash(k * 4.1 + z0) - .5) * Math.PI, r = HD / 2 - .03;
-        addLeaf(seg, (u - .5) * len, topY + Math.cos(th) * r, Math.sin(th) * r, 0, Math.cos(th), Math.sin(th), 1);
-      }
+      blobs.forEach(({ c, r }) => { const m = mesh(blobGeo, massM, c.x, c.y, c.z); m.scale.copy(r); seg.add(m); });
+      // leaves: packed over every blob so they overlap each other, bases tucked into the body
+      const inside = (p, skip) => blobs.some((b, j) => j !== skip && ((p.x - b.c.x) / b.r.x) ** 2 + ((p.y - b.c.y) / b.r.y) ** 2 + ((p.z - b.c.z) / b.r.z) ** 2 < .82);
+      blobs.forEach((b, j) => {
+        const count = Math.round(70 * b.r.x * b.r.y * 4.2);
+        for (let k = 0; k < count; k++) {
+          const u = hash(k * 1.9 + j * 17 + x0 * 3), v = hash(k * 2.7 + j * 5 + z0 * 7), th = u * Math.PI * 2, ph = Math.acos(1 - v * 1.75);
+          const d = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+          const p = new THREE.Vector3(b.c.x + d.x * b.r.x, b.c.y + d.y * b.r.y, b.c.z + d.z * b.r.z);
+          if (p.y < .12 || inside(p, j)) continue;                                                // hidden inside a neighbour or under the ground
+          const n = new THREE.Vector3(d.x / b.r.x, d.y / b.r.y, d.z / b.r.z).normalize();
+          addLeaf(seg, p.x, p.y, p.z, n.x, n.y, n.z, .4 + (p.y / (HH + .3)) * .6);
+        }
+      });
+      const topY2 = Math.max(...blobs.map(b => b.c.y + b.r.y));
       for (let k = 0; k < Math.round(len * 2); k++) {                                           // a few bare twigs at the foot
         const tw = mesh(new THREE.CylinderGeometry(.008, .014, .22, 4), mat('#7a5a3e'), (hash(k + x0) - .5) * len, .08, (k % 2 ? 1 : -1) * (HD / 2 - .02));
         tw.rotation.x = (k % 2 ? 1 : -1) * .9; tw.rotation.z = (hash(k * 3 + z0) - .5) * .8; seg.add(tw);
       }
       for (let k = 0; k < Math.round(len * .9); k++)                                            // a few little flowers
-        seg.add(mesh(new THREE.SphereGeometry(.03, 6, 4), mat(hash(k + z0) < .5 ? '#f7c6d6' : '#fbf6ea'), (hash(k * 5 + x0) - .5) * len, .3 + hash(k + 7) * .35, (k % 2 ? 1 : -1) * (HD / 2 + .06)));
-      const sn = mesh(new THREE.CylinderGeometry(HD / 2 + .04, HD / 2 + .04, len, 10, 1, false, 0, Math.PI), mat('#f4f8fa'), 0, topY + .03, 0);
-      sn.rotation.z = Math.PI / 2; sn.scale.set(1, 1, .6);
-      const snowSeg = new THREE.Group(); snowSeg.position.copy(seg.position); snowSeg.rotation.copy(seg.rotation); snowSeg.add(sn); hedgeSnow.add(snowSeg);
+        seg.add(mesh(new THREE.SphereGeometry(.03, 6, 4), mat(hash(k + z0) < .5 ? '#f7c6d6' : '#fbf6ea'), (hash(k * 5 + x0) - .5) * len, .3 + hash(k + 7) * .35, (k % 2 ? 1 : -1) * (HD / 2 + .1)));
+      const snowSeg = new THREE.Group(); snowSeg.position.copy(seg.position); snowSeg.rotation.copy(seg.rotation); hedgeSnow.add(snowSeg);
+      const snowGeo2 = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * .32);
+      blobs.forEach(({ c, r }) => { const sn = mesh(snowGeo2, mat('#f4f8fa'), c.x, c.y + r.y * .12, c.z); sn.scale.set(r.x * 1.06, r.y * .98, r.z * 1.06); snowSeg.add(sn); });
     };
     run(-hh, -hh, hh, -hh);                  // back
     run(-hh, -hh, -hh, hh * .45);            // left
