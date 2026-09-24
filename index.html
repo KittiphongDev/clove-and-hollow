@@ -2257,7 +2257,7 @@
     if (inspecting !== null) return;
     const p = S.plots[i];
     inspecting = i; savedCam = { az: cam.az, el: cam.el, r: cam.r, target: cam.target.clone() };
-    ZOOM.min = 3; cam.target.copy(plotViews[i].g.position).setY(.35); cam.r = 4.6; cam.el = .92;
+    ZOOM.min = 3; cam.target.copy(plotViews[i].g.position).setY(.35); cam.r = 6.2; cam.el = .92;   // close, with a little room around the bed
     viewLock = { az: cam.az, target: cam.target.clone() };
     document.body.classList.add('inspecting'); hoverPlane.visible = false; tipEl.hidden = true; sfx.tap();
     if (p.pest && !p.dead && p.stage >= 0) {
