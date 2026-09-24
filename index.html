@@ -2442,6 +2442,17 @@
   })();
   terra.position.set(3.0, 0, -6.1); terra.rotation.y = -.5;
   terra.userData.kind = 'terrarium'; scene.add(terra); clickables.push(terra);
+  // the terrarium itself must never dissolve in its own close-up: give its parts solid (non-see-through) copies
+  // of their materials. The butterfly house walls keep the effect, so you can look in through them.
+  const solidCache = new Map();
+  function solid(obj) {
+    obj.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.__cut) return;
+      if (!solidCache.has(o.material)) solidCache.set(o.material, o.material.clone());
+      o.material = solidCache.get(o.material);
+    });
+  }
+  solid(terra.userData.tableG); solid(terra.userData.caseG); solid(terraInside);
   const jarGlass = new THREE.MeshStandardMaterial({ color: '#e4f6f5', transparent: true, opacity: .22, roughness: .05, metalness: .2, depthWrite: false });
   const JAR_BOX = { x: .012, z: .012, y: .09, h: .015, floor: .035 };
   function buildTerrarium() {
@@ -2464,6 +2475,7 @@
       const c = makeCritter(id); c.scale.setScalar(.55); c.position.y = JAR_BOX.y; jar.add(c); jarCritters.push(c);
       jarShelf.add(jar);
     });
+    solid(terraInside); solid(jarShelf);
   }
   // compact card: one tab at a time, small tiles, and it can fold away to just its header
   let terraTab = 'show', terraMin = false;
