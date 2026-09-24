@@ -661,7 +661,7 @@
       near: { value: 1 }, far: { value: 500 }, time: { value: 0 },
       shallow: { value: new THREE.Color('#a6dcd6') }, deep: { value: new THREE.Color('#4f9fae') },
       foam: { value: new THREE.Color('#ffffff') }, sunDir: { value: new THREE.Vector3(10, 18, 9).normalize() },
-      fogColor: { value: new THREE.Color() }, fogNear: { value: 45 }, fogFar: { value: 90 }, dim: { value: 0 }
+      fogColor: { value: new THREE.Color() }, fogNear: { value: 45 }, fogFar: { value: 90 }, dim: { value: 0 }, uRain: { value: 0 }
     },
     vertexShader: `
       uniform float time; varying vec3 vWorld;
@@ -673,7 +673,7 @@
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform sampler2D tDepth; uniform vec2 resolution; uniform float near, far, time, fogNear, fogFar, dim;
+      uniform sampler2D tDepth; uniform vec2 resolution; uniform float near, far, time, fogNear, fogFar, dim, uRain;
       uniform vec3 shallow, deep, foam, sunDir, fogColor; varying vec3 vWorld;
       float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -693,6 +693,21 @@
         vec3 v = normalize(cameraPosition - vWorld);
         float spec = pow(max(dot(nrm, normalize(sunDir + v)), 0.0), 90.0);
         col += spec * .45 * (1.0 - dim);
+        // raindrops: little rings that pop up at random spots and spread out as they fade
+        if (uRain > .01) {
+          float rip = 0.;
+          for (int k = 0; k < 3; k++) {
+            float fk = float(k);
+            vec2 q = vWorld.xz * (1.6 + fk * .9) + fk * 17.3;
+            vec2 cell = floor(q), fq = fract(q) - .5;
+            float h = hash(cell + fk * 3.1);
+            vec2 c = vec2(hash(cell + 1.7), hash(cell + 5.3)) - .5;
+            float ph = fract(time * (1.1 + h * .7) + h * 7.);
+            float d = length(fq - c * .6), r = ph * .42;
+            rip += smoothstep(.04, .0, abs(d - r)) * (1. - ph) * step(.25, h);
+          }
+          col = mix(col, vec3(1.), clamp(rip, 0., 1.) * .5 * uRain);
+        }
 
         // foam: a broken white edge hugging whatever the water touches
         float edge = 1.0 - smoothstep(0.0, .38 + .12 * sin(time * 1.6 + vWorld.x * .9 + vWorld.z * .7), diff);
@@ -964,6 +979,68 @@
     const lf = new THREE.Mesh(new THREE.CircleGeometry(.07 + hash(k + 702) * .05, 5), mat(['#d9822b', '#c9541f', '#e8b43a', '#a8612a'][k % 4], { side: THREE.DoubleSide }));
     lf.rotation.set(-Math.PI / 2, 0, hash(k) * 6); lf.scale.y = .6; lf.position.set(Math.cos(a) * r, .015, Math.sin(a) * r); leafLitter.add(lf);
   }
+  // rain hitting the ground: splash rings that spread and fade, droplets that bounce up, and puddles that fill
+  const splashGeo = new THREE.RingGeometry(.02, .045, 12), splashes = [];
+  for (let k = 0; k < 80; k++) {
+    const m = new THREE.Mesh(splashGeo, new THREE.MeshBasicMaterial({ color: '#eef7fb', transparent: true, opacity: 0, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); splashes.push({ m, life: 0 });
+  }
+  const DROPLETS = 240, dropGeo = new THREE.BufferGeometry(), dropPos = new Float32Array(DROPLETS * 3).fill(-100), dropVel = new Float32Array(DROPLETS * 3), dropLife = new Float32Array(DROPLETS);
+  dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+  const droplets = new THREE.Points(dropGeo, new THREE.PointsMaterial({ color: '#e4f4fa', size: .045, transparent: true, opacity: .9, depthWrite: false }));
+  droplets.frustumCulled = false; scene.add(droplets);
+  const puddles = [];
+  for (let k = 0; k < 12; k++) {
+    const a = hash(k + 900) * Math.PI * 2, r = 2.5 + hash(k + 901) * 7.5, pud = new THREE.Mesh(new THREE.CircleGeometry(.35 + hash(k + 902) * .35, 18),
+      new THREE.MeshStandardMaterial({ color: '#7fa3ad', roughness: .08, metalness: .4, transparent: true, opacity: 0, depthWrite: false }));
+    pud.rotation.x = -Math.PI / 2; pud.scale.set(1, .6 + hash(k) * .4, 1); pud.position.set(Math.cos(a) * r, .012, Math.sin(a) * r); pud.visible = false;
+    scene.add(pud); puddles.push(pud);
+  }
+  let wetness = 0, dropNext = 0;
+  const grassBase = new THREE.Color('#9dc47c');
+  // where a drop lands: soil top on a bed, ground elsewhere; nothing inside the greenhouse or out over the sea
+  function landHeight(x, z) {
+    if (Math.hypot(x, z) > 11.5) return null;
+    if (S.buildings.greenhouse && Math.abs(x - GH.x) < 2.45 && Math.abs(z - GH.z) < 2.45) return null;
+    for (const v of plotViews) if (v.g.visible && Math.abs(x - v.g.position.x) < .8 && Math.abs(z - v.g.position.z) < .8) return .226;
+    return .012;
+  }
+  function updateRainFX(dt) {
+    const raining = rainMix > .25 && lookSeason !== 'Winter';
+    wetness += ((raining ? 1 : 0) - wetness) * Math.min(1, dt * (raining ? .12 : .05));   // puddles fill slowly and dry slower
+    island.material[1].color.copy(grassBase).multiplyScalar(1 - wetness * .18);
+    puddles.forEach(p => { p.visible = wetness > .02; p.material.opacity = wetness * .55; });
+    if (raining) {
+      let n = Math.floor(dt * 70 * rainMix + Math.random());
+      while (n-- > 0) {
+        const x = view.target.x + (Math.random() - .5) * 18, z = view.target.z + (Math.random() - .5) * 18, y = landHeight(x, z);
+        if (y === null) continue;
+        const sp = splashes.find(q => q.life <= 0); if (!sp) break;
+        sp.life = .35; sp.m.visible = true; sp.m.position.set(x, y, z);
+        for (let j = 0; j < 2; j++) {
+          const o = dropNext * 3; dropNext = (dropNext + 1) % DROPLETS;
+          dropPos[o] = x; dropPos[o + 1] = y + .01; dropPos[o + 2] = z;
+          dropVel[o] = (Math.random() - .5) * .8; dropVel[o + 1] = .7 + Math.random() * .7; dropVel[o + 2] = (Math.random() - .5) * .8;
+          dropLife[o / 3] = .45;
+        }
+      }
+    }
+    splashes.forEach(sp => {
+      if (sp.life <= 0) return;
+      sp.life -= dt; const k = 1 - Math.max(0, sp.life) / .35;
+      sp.m.scale.setScalar(1 + k * 2.6); sp.m.material.opacity = (1 - k) * .75;
+      if (sp.life <= 0) sp.m.visible = false;
+    });
+    let any = false;
+    for (let k = 0; k < DROPLETS; k++) {
+      if (dropLife[k] <= 0) continue;
+      any = true; const o = k * 3;
+      dropLife[k] -= dt; dropVel[o + 1] -= 9 * dt;
+      dropPos[o] += dropVel[o] * dt; dropPos[o + 1] += dropVel[o + 1] * dt; dropPos[o + 2] += dropVel[o + 2] * dt;
+      if (dropLife[k] <= 0) dropPos[o + 1] = -100;
+    }
+    if (any || raining) dropGeo.attributes.position.needsUpdate = true;
+  }
   const DROPS = 700;
   const rainGeo = new THREE.BufferGeometry(), rainPos = new Float32Array(DROPS * 6);
   for (let k = 0; k < DROPS; k++) {
@@ -1066,7 +1143,7 @@
   function applySeason(season) {
     if (season === lookSeason) return; lookSeason = season;
     const L = SEASON_LOOK[season], winter = season === 'Winter';
-    island.material[1].color.set(L.grass); island.material[0].color.set(L.side);
+    island.material[1].color.set(L.grass); grassBase.set(L.grass); island.material[0].color.set(L.side);
     SKY_SUN.set(L.sky);
     trees.forEach((t, j) => {
       const u = t.userData; u.lm.color.set(L.trees[j % L.trees.length]);
@@ -3201,6 +3278,7 @@
       }
       snowGeo.attributes.position.needsUpdate = true;
     }
+    updateRainFX(dt);
     rain.visible = rainMix > .05 && lookSeason !== 'Winter'; rain.material.opacity = .6 * rainMix;
     if (rain.visible) {
       for (let k = 0; k < DROPS; k++) {
@@ -3276,7 +3354,7 @@
     waterTime += dt * (1 + rainMix * .8);
     const u = waterMat.uniforms;
     u.time.value = waterTime; u.fogColor.value.copy(scene.fog.color); u.fogNear.value = scene.fog.near; u.fogFar.value = scene.fog.far;
-    u.dim.value = Math.max(rainMix * .7, stormMix);
+    u.dim.value = Math.max(rainMix * .7, stormMix); u.uRain.value = lookSeason === 'Winter' ? 0 : rainMix;
     u.deep.value.copy(SEA.deep).lerp(SKY_STORM, stormMix * .4);
     horizon.material.color.copy(u.deep.value).lerp(scene.fog.color, .85);
     // depth pass without the water (shadows reused), then the real frame
