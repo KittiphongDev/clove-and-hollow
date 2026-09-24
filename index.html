@@ -380,7 +380,7 @@
   const WATER_MAX = 10;                                    // waterings per full can                        // 16 field beds + 4 greenhouse beds
   const PER_BED = 4;                   // cloves per bed = bulbs per harvest
   const PRICE = { clear: 15, crackYield: 6, packSize: 4 };
-  const SEASONS = ['Autumn', 'Winter', 'Spring', 'Summer'];
+  const SEASONS = ['Summer', 'Autumn', 'Winter', 'Spring'];   // the year opens in summer
   const SEASON_LEN = 12;
   // nights = watered nights to mature · pack = coins for 4 cloves · sell = coins per bulb · unlock = bulbs harvested
   const VARIETIES = [
@@ -444,7 +444,7 @@
     const cloves = perVar(0); cloves.white = 8; cloves.purple = 4;
     return {
       day: 1, coins: 12, cloves, bulbs: Object.fromEntries(VARIETIES.map(v => [v.id, [0, 0, 0, 0]])), harvested: 0,
-      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, stormDay: 0, bugbook: {}, display: {}, lastStorm: 0,
+      xp: 0, level: 1, orders: [], orderSeq: 0, scraps: 0, compost: 0, buildings: { compost: false, greenhouse: false, dome: false }, rain: false, seed: 'white', tool: 'plant', sound: true, ghDirt: 0, water: 10, stormDay: 0, seasonOrder: 2, bugbook: {}, display: {}, lastStorm: 0,
       forecast: null, upgrades: { tower: false, nets: false, hedge: false },
       plots: Array.from({ length: PLOTS }, (_, i) => ({ locked: i < 8 || i >= 16, gh: i >= 16, stage: -1, watered: false, v: 'white', planted: 1, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null }))
     };
@@ -464,6 +464,13 @@
       }
       S.plots.forEach(p => Object.assign(p, Object.assign({ planted: S.day, pest: null, pestN: 0, sick: 0, dead: false, clearedN: 9, soil: 80, qual: 2, ripeN: 0, lastV: null, gh: false }, p)));
       S.plots.forEach(p => { if (p.gh) { p.pest = null; p.pestN = 0; } });     // the greenhouse is pest-free now
+      if (!saved.seasonOrder) {         // the year now opens in summer: shift older saves 12 days so they stay in the same season
+        const k = SEASON_LEN; S.day += k;
+        S.plots.forEach(p => { if (p.planted) p.planted += k; if (p.critterDay) p.critterDay += k; });
+        S.orders.forEach(o => { o.due += k; });
+        if (S.stormDay) S.stormDay += k; if (S.lastStorm) S.lastStorm += k;
+      }
+      S.seasonOrder = 2;
     }
   } catch (e) {}
   const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
